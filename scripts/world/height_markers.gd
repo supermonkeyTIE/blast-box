@@ -13,10 +13,14 @@ func _ready() -> void:
 		label.font_size = 160
 		label.pixel_size = 0.0125
 		label.outline_size = 0
-		label.modulate = Color(0.55, 0.68, 0.92, 0.42)
 		label.position.z = ShaftWalls.BACK_Z + 0.12
 		add_child(label)
 		_labels.append(label)
+
+
+func set_map(map: MapDef) -> void:
+	for label: Label3D in _labels:
+		label.modulate = map.marker_color
 
 
 func follow(view_y: float) -> void:

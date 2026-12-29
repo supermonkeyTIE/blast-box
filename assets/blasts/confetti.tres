@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="BlastStyle" format=3]
+
+[ext_resource type="Script" path="res://scripts/fx/blast_style.gd" id="1"]
+[ext_resource type="Shader" path="res://assets/shaders/tumble.gdshader" id="2"]
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="ShaderMaterial" id="paper"]
+shader = ExtResource("2")
+
+[sub_resource type="QuadMesh" id="spark"]
+material = SubResource("paper")
+size = Vector2(0.27, 0.27)
+
+[sub_resource type="SphereMesh" id="puff"]
+material = SubResource("mat")
+radius = 0.26
+height = 0.520
+radial_segments = 10
+rings = 5
+
+[sub_resource type="Gradient" id="colors"]
+interpolation_mode = 1
+offsets = PackedFloat32Array(0, 0.17, 0.34, 0.5, 0.67, 0.84)
+colors = PackedColorArray(1, 0.231, 0.42, 1, 1, 0.761, 0.102, 1, 0.184, 0.878, 0.416, 1, 0.133, 0.722, 1, 1, 0.639, 0.357, 1, 1, 1, 0.478, 0.102, 1)
+
+[sub_resource type="Gradient" id="puff_ramp"]
+offsets = PackedFloat32Array(0, 0.4, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 0.89, 0.941, 1, 0.604, 0.651, 0.784, 1)
+
+[resource]
+script = ExtResource("1")
+id = &"confetti"
+sound = &"blast_confetti"
+display_name = "CONFETTI CANNON"
+description = "Every shot is a party"
+cost = 100
+flash_color = Color(1, 0.435, 0.659, 1)
+flash_size = 3.2
+spark_mesh = SubResource("spark")
+spark_colors = SubResource("colors")
+spark_amount = 34
+spark_speed = Vector2(7, 19)
+spark_spread = 34.0
+spark_lifetime = 0.95
+spark_gravity = Vector3(0, -9, 0)
+spark_damping = 14.0
+spark_spin = 0.0
+puff_mesh = SubResource("puff")
+puff_ramp = SubResource("puff_ramp")
+puff_amount = 5

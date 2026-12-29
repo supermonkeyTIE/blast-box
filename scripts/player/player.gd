@@ -9,8 +9,6 @@ signal refilled
 signal landed(speed: float)
 signal bumped(bumper: Bumper)
 
-const MAX_SHELLS: int = 2
-const RECOIL_SPEED: float = 15.5
 ## Share of existing momentum kept when a new blast goes off.
 const CARRY: float = 0.55
 const MAX_SPEED: float = 23.0
@@ -20,7 +18,10 @@ const REFILL_LOCKOUT: float = 0.12
 const LANDING_SPEED: float = 4.0
 const RIGHTING_STRENGTH: float = 38.0
 
-var shells: int = MAX_SHELLS
+## Set from upgrades before each run.
+var max_shells: int = 2
+var recoil_speed: float = 15.5
+var shells: int = 2
 var grounded: bool = false
 
 var _prev_velocity: Vector3 = Vector3.ZERO
@@ -40,7 +41,7 @@ func predict_velocity(direction: Vector3) -> Vector3:
 	var kept: Vector3 = linear_velocity
 	# Momentum fighting the recoil is cancelled, so a blast always saves a fall.
 	kept -= recoil * minf(kept.dot(recoil), 0.0)
-	return (kept * CARRY + recoil * RECOIL_SPEED).limit_length(MAX_SPEED)
+	return (kept * CARRY + recoil * recoil_speed).limit_length(MAX_SPEED)
 
 
 ## Smooth transform for anything drawn. The engine keeps returning the pre-teleport transform
@@ -70,7 +71,7 @@ func fire(direction: Vector3) -> bool:
 
 func refill() -> void:
 	refilled.emit()
-	_set_shells(MAX_SHELLS)
+	_set_shells(max_shells)
 
 
 func knock(velocity: Vector3) -> void:
@@ -96,12 +97,18 @@ func respawn(at: Vector3) -> void:
 	visible = true
 	reset_physics_interpolation()
 	_respawn_frame = Engine.get_process_frames()
-	_set_shells(MAX_SHELLS)
+	_set_shells(max_shells)
 
 
 func die() -> void:
-	set_deferred("freeze", true)
 	visible = false
+	_freeze_if_dead.call_deferred()
+
+
+## Deferred for physics safety, so a respawn in the same frame has to win.
+func _freeze_if_dead() -> void:
+	if not visible:
+		freeze = true
 
 
 func _set_shells(count: int) -> void:
@@ -127,7 +134,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 				continue
 			if state.get_contact_local_normal(i).y > 0.5:
 				grounded = true
-			if shells < MAX_SHELLS:
+			if shells < max_shells:
 				refill()
 	_touched_ledge = touched
 	if grounded and not was_grounded and _prev_velocity.y < -LANDING_SPEED:

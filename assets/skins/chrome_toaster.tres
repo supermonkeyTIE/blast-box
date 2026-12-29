@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkinDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skin_def.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/skins/chrome_toaster.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"chrome_toaster"
+display_name = "CHROME TOASTER"
+description = "Toast pops with every blast"
+cost = 200
+scene = ExtResource("2")

@@ -27,6 +27,10 @@ colors = PackedColorArray(1, 0.9, 0.5, 1, 1, 0.55, 0.12, 1, 0.42, 0.24, 0.2, 1, 
 
 [resource]
 script = ExtResource("1")
+id = &"foundry"
+sound = &"blast_foundry"
+display_name = "FOUNDRY BLAST"
+description = "Classic orange-gold sparks"
 spark_mesh = SubResource("spark")
 spark_ramp = SubResource("spark_ramp")
 puff_mesh = SubResource("puff")

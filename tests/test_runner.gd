@@ -3,6 +3,7 @@ extends Node
 ##   godot --headless --path . --fixed-fps 60 res://tests/test_runner.tscn
 ## Exit code is the number of failed checks. Shards (see run_tests.sh) pass, after "--":
 ##   --only=_test_a,_test_b   --layouts=0,1   --seeds=100,101   --shard=name
+##   --map=cryo   --maxed (all upgrades bought)
 
 const MAIN: PackedScene = preload("res://scenes/main.tscn")
 const ALL_SEEDS: int = 8
@@ -14,6 +15,8 @@ var save_path: String = "user://test_blast_box.cfg"
 var only: PackedStringArray = PackedStringArray()
 var layouts: Array[int] = []
 var seeds: Array[int] = []
+var map_id: StringName = &"foundry"
+var maxed: bool = false
 
 
 func _ready() -> void:
@@ -33,6 +36,10 @@ func _parse_args() -> void:
 			layouts.assign(Array(value.split(",")).map(func(s: String) -> int: return int(s)))
 		elif arg.begins_with("--seeds="):
 			seeds.assign(Array(value.split(",")).map(func(s: String) -> int: return int(s)))
+		elif arg.begins_with("--map="):
+			map_id = StringName(value)
+		elif arg == "--maxed":
+			maxed = true
 		elif arg.begins_with("--shard="):
 			save_path = "user://test_blast_box_%s.cfg" % value
 
@@ -42,7 +49,8 @@ func _run() -> void:
 	for test: Callable in [
 		_test_models, _test_boot, _test_recoil_and_shell_limit, _test_ledge_refill, _test_bumper, _test_crate,
 		_test_fan, _test_slowmo, _test_mouse_and_touch, _test_coins, _test_game_over_and_retry,
-		_test_sdk_guard, _test_all_layouts_climbable, _test_climb,
+		_test_sdk_guard, _test_skins_and_audio, _test_save_data, _test_menu_to_game_over_flow, _test_revive,
+		_test_upgrades_apply, _test_maps_differ, _test_all_layouts_climbable, _test_climb,
 	]:
 		if not only.is_empty() and not only.has(test.get_method()):
 			continue
@@ -55,6 +63,8 @@ func _run() -> void:
 		Engine.time_scale = 1.0
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	print("%d checks, %d failures" % [checks, failures])
+	OS.delay_msec(120)  # lets the audio thread drop its last playbacks
+	await _ticks(4)
 	get_tree().quit(failures)
 
 
@@ -63,6 +73,7 @@ func _boot() -> void:
 	game = MAIN.instantiate() as Game
 	game.save = SaveData.new(save_path)
 	add_child(game)
+	game.start_run()
 
 
 func _check(condition: bool, what: String) -> void:
@@ -90,6 +101,12 @@ func _isolate(kind: int, at: Vector3, tilt: float = 0.0) -> Obstacle:
 	return obstacle
 
 
+## Screens ignore input for a moment after opening.
+func _disarm_lockout() -> void:
+	OS.delay_msec(Screen.LOCKOUT_MSEC + 30)
+	await get_tree().process_frame
+
+
 func _drop_player(at: Vector3, velocity: Vector3 = Vector3.ZERO) -> void:
 	game.player.respawn(at)
 	game.player.grounded = false
@@ -112,6 +129,7 @@ func _test_models() -> void:
 func _test_boot() -> void:
 	_check(game.state == Game.State.READY, "starts ready")
 	_check(game.player.shells == 2, "starts with two shells")
+	_check(not game.menu.visible, "menu is closed during a run")
 	_check(game.spawner.chunks.size() >= 3, "chunks exist above the player")
 	await _ticks(60)
 	_check(game.player.grounded, "player rests on the start ledge")
@@ -169,7 +187,7 @@ func _test_crate() -> void:
 	_check(game.player.shells == 2, "crate refills")
 	_check(game.player.linear_velocity.y > 3.0, "player keeps climbing")
 	await _ticks(120)
-	_check(game.run_coins == Game.COINS_PER_CRATE, "crate coins collected: %d" % game.run_coins)
+	_check(game.run_coins == game.map.coins_per_crate, "crate coins collected: %d" % game.run_coins)
 
 
 func _test_fan() -> void:
@@ -246,16 +264,20 @@ func _test_game_over_and_retry() -> void:
 	var pooled: int = game.spawner.nodes_created()
 	game.lava.surface_y = game.player.position.y + 1.0
 	await _ticks(2)
-	_check(game.state == Game.State.DEAD, "slag ends the run")
-	_check((game.hud.get_node("Over") as Control).visible, "results are shown")
+	_check(game.state == Game.State.OFFER and game.revive.visible, "slag offers the revive first")
+	game.revive.decline()
+	_check(game.state == Game.State.OFFER, "an accidental early click does not skip the offer")
+	await _disarm_lockout()
+	game.revive.decline()
+	_check(game.state == Game.State.DEAD, "declining ends the run")
+	_check(game.game_over.visible and not game.revive.visible, "results are shown")
 	var loaded: SaveData = SaveData.new(save_path)
-	_check(loaded.best_height == game.height and loaded.total_coins == 4, "progress is saved")
-	await get_tree().create_timer(0.1).timeout
-	OS.delay_msec(400)
+	_check(loaded.best_for(&"foundry") == game.height and loaded.coins == 4, "progress is saved")
+	await _disarm_lockout()
 	var space: InputEventKey = InputEventKey.new()
 	space.keycode = KEY_SPACE
 	space.pressed = true
-	game.hud._input(space)
+	game.game_over._unhandled_input(space)
 	_check(game.state == Game.State.READY, "space restarts instantly")
 	await _ticks(30)
 	_check(game.player.grounded and game.player.visible, "player is back on the start ledge")
@@ -281,6 +303,186 @@ func _test_sdk_guard() -> void:
 	game.sdk.happy_time()
 	await game.sdk.maybe_midgame_ad()
 	_check(not get_tree().paused, "no ad pause on desktop")
+	_check(game.sdk.can_reward() and await game.sdk.rewarded_ad(), "desktop simulates rewarded ads")
+
+
+func _test_skins_and_audio() -> void:
+	var nozzle: Node = game.visual.get_node("Model").find_child("Nozzle", true, false)
+	for skin: SkinDef in Catalog.SKINS:
+		game.visual.set_skin(skin)
+		var size: Vector3 = game.visual._body.mesh.get_aabb().size
+		_check(size.x > 0.85 and size.x < 1.2 and size.y > 0.75 and size.y < 1.25, "%s fits the box: %s" % [skin.id, size])
+		_check(game.visual._body.mesh.surface_get_material(0) == Lava.PALETTE, "%s shares the palette" % skin.id)
+	_check(is_instance_valid(nozzle), "nozzle survives skin swaps")
+	_check(((game.player.get_node("Shape") as CollisionShape3D).shape as BoxShape3D).size.is_equal_approx(Vector3.ONE * 0.94), "collision never changes")
+	for style: BlastStyle in Catalog.BLASTS:
+		_check(Sfx.CLIPS.has(style.sound), "%s has a sound" % style.id)
+		game.blasts.equip(style)
+		# Fire the same pooled effect at two places; particles must follow the second one.
+		var effect: BlastEffect = game.blasts._effects[0]
+		effect.play(style, Vector3(0.0, 0.0, -40.0), Vector3.DOWN)
+		await _ticks(2)
+		effect.play(style, Vector3.ZERO, Vector3.DOWN)
+		await _ticks(3)
+		_check(effect._sparks.local_coords and effect._puffs.local_coords, "%s sparks stay with their blast" % style.id)
+	for clip: StringName in Sfx.CLIPS:
+		_check(Sfx.CLIPS[clip].get_length() > 0.05, "%s is audible" % clip)
+	_check(Sfx.coin_pitch(5) > Sfx.coin_pitch(4) and Sfx.coin_pitch(4) > Sfx.coin_pitch(0), "coin combo climbs")
+	game.menu.mute_toggled.emit(true)
+	_check(AudioServer.is_bus_mute(0) and SaveData.new(save_path).muted, "mute works and persists")
+	game.sfx.set_mute(&"ad", true)
+	game.menu.mute_toggled.emit(false)
+	_check(AudioServer.is_bus_mute(0), "an ad keeps the game silent")
+	game.sfx.set_mute(&"ad", false)
+	_check(not AudioServer.is_bus_mute(0), "sound returns")
+
+
+func _test_save_data() -> void:
+	var legacy: ConfigFile = ConfigFile.new()
+	legacy.set_value("progress", "best_height", 68)
+	legacy.set_value("progress", "total_coins", 28)
+	legacy.save(save_path)
+	var data: SaveData = SaveData.new(save_path)
+	_check(data.coins == 28 and data.best_for(&"foundry") == 68, "Pass 1 saves carry over")
+	_check(not data.buy_upgrade(Catalog.AMMO) and data.coins == 28, "cannot overspend")
+	_check(not data.owns(Catalog.KIND_MAP, &"cryo"), "cryo is locked below 75 m")
+	data.commit_run(&"foundry", 80, 100)
+	_check(data.owns(Catalog.KIND_MAP, &"cryo") and not data.owns(Catalog.KIND_MAP, &"scrapyard"), "75 m unlocks cryo for free")
+	_check(data.buy_upgrade(Catalog.MAGNET) and data.coins == 78, "upgrade charges its price")
+	var again: SaveData = SaveData.new(save_path)
+	_check(again.level(Catalog.MAGNET) == 1 and again.coins == 78 and again.best_for(&"foundry") == 80, "purchases persist")
+
+	var json: Array[String] = [""]
+	again.saved.connect(func(text: String) -> void: json[0] = text)
+	again.add_coins(500)
+	_check(not json[0].contains("'") and not json[0].contains("\\"), "cloud text is safe to embed")
+	var device: SaveData = SaveData.new(save_path + ".other")
+	_check(device.merge_cloud(json[0]) and device.coins == 578 and device.level(Catalog.MAGNET) == 1, "newer cloud save is adopted")
+	_check(not again.merge_cloud(json[0]), "equal cloud save is ignored")
+	_check(not again.merge_cloud("not json") and not again.merge_cloud(""), "broken cloud data is ignored")
+	_check(device.merge_cloud('{"revision":9999,"coins":-5,"levels":{"ammo":99},"owned":{"skin":["nope"]},"equipped":{"skin":"lucky_die"}}'), "tampered save loads")
+	_check(device.coins == 0 and device.level(Catalog.AMMO) == 2 and device.equipped[Catalog.KIND_SKIN] == &"foundry_bot", "tampered values are clamped")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path + ".other"))
+
+
+## Menu, upgrade, map, skin, blast, play, die, double, shop, all through the screens' signals.
+func _test_menu_to_game_over_flow() -> void:
+	game.open_menu()
+	await _ticks(3)
+	_check(game.state == Game.State.MENU and game.menu.visible and game.visual.visible, "menu shows the hovering box")
+	_check(not game.player.visible and not game.aim.enabled, "no gameplay behind the menu")
+	_check(game.spawner.chunks.is_empty(), "showcase shaft is clean")
+	_check(not game.menu._badge.visible, "no badge when broke")
+	game.save.add_coins(3000)
+	game.menu.refresh()
+	_check(game.menu._badge.visible, "badge appears when an upgrade is affordable")
+
+	game.menu.shop_pressed.emit()
+	_check(game.shop.visible and not game.menu.visible, "shop opens")
+	game.shop.buy_upgrade(Catalog.AMMO)
+	game.shop.buy_upgrade(Catalog.POWER)
+	_check(game.player.max_shells == 3 and is_equal_approx(game.player.recoil_speed, 16.3), "upgrades apply at once")
+	game.shop.select_tab(Catalog.KIND_SKIN)
+	var bot: Mesh = game.visual._body.mesh
+	game.shop.preview(Catalog.KIND_SKIN, &"lucky_die")
+	_check(game.visual._body.mesh != bot and game.save.equipped[Catalog.KIND_SKIN] == &"foundry_bot", "preview does not equip")
+	game.shop.closed.emit()
+	_check(game.visual._body.mesh == bot, "leaving the shop drops the preview")
+	game.menu.shop_pressed.emit()
+	game.shop.select_tab(Catalog.KIND_SKIN)
+	game.shop.buy_or_equip(Catalog.KIND_SKIN, &"retro_crt")
+	game.shop.select_tab(Catalog.KIND_BLAST)
+	game.shop.buy_or_equip(Catalog.KIND_BLAST, &"plasma")
+	_check(game.save.equipped[Catalog.KIND_SKIN] == &"retro_crt" and game.blasts.style.id == &"plasma", "skin and blast equipped")
+	_check(game.save.coins == 3000 - 150 - 80 - 300 - 300, "prices add up: %d" % game.save.coins)
+	game.shop.closed.emit()
+
+	game.menu.maps_pressed.emit()
+	_check(game.map_select.visible, "map select opens")
+	game.map_select.choose(&"cryo")
+	var ledge: Ledge = game.spawner._pools[ChunkLibrary.Kind.LEDGE]._free[0] as Ledge
+	_check(game.map.id == &"cryo", "map switches live")
+	_check(is_equal_approx(ledge.physics_material_override.friction, 0.32), "cryo ledges are slippery")
+	game.map_select.closed.emit()
+
+	game.menu.play_pressed.emit()
+	await _ticks(20)
+	_check(game.state == Game.State.READY and game.player.grounded and game.player.shells == 3, "run starts with upgrades")
+	_check((game.indicator.get_node("Pips/C") as Node3D).visible and not (game.indicator.get_node("Pips/D") as Node3D).visible, "three pips are shown")
+	for i: int in 3:
+		game.fire(Vector3.DOWN)
+	_check(game.player.shells == 0 and game.state == Game.State.PLAYING, "all three shells fire")
+	game.run_coins = 5
+	var before: int = game.save.coins
+	game.lava.surface_y = game.player.position.y + 1.0
+	await _ticks(2)
+	await _disarm_lockout()
+	game.revive.decline()
+	var earned: int = game.save.coins - before
+	_check(game.state == Game.State.DEAD and earned == 8, "cryo pays 1.5x: %d" % earned)
+	await _disarm_lockout()
+	await game.double_coins()
+	_check(game.save.coins == before + 16, "rewarded ad doubles the coins")
+	_check(game.game_over._double.disabled, "only once per run")
+	game.game_over.shop_pressed.emit()
+	_check(game.shop.visible and not game.game_over.visible, "shop opens from the results")
+	game.shop.closed.emit()
+	game.menu.play_pressed.emit()
+	await _ticks(2)
+	_check(game.state == Game.State.READY and game.player.visible and not game.player.freeze, "and back into a run")
+
+
+func _test_revive() -> void:
+	await _ticks(10)
+	game.fire(Vector3.DOWN)
+	await _ticks(20)
+	game.run_coins = 7
+	game.lava.surface_y = game.player.position.y + 1.0
+	await _ticks(2)
+	var surface: float = game.lava.surface_y
+	await _disarm_lockout()
+	await game.accept_revive()
+	_check(game.state == Game.State.THRUST and not game.revive.visible, "thruster ignites")
+	await _ticks(55)
+	_check(game.state == Game.State.PLAYING and game.player.shells == game.player.max_shells, "control returns with full shells")
+	_check(game.player.position.y > surface + Game.REVIVE_HEIGHT - 1.0, "launched 15 m above the slag: %f" % (game.player.position.y - surface))
+	_check(absf(game.player.position.x) < ShaftWalls.HALF_WIDTH and game.run_coins >= 7, "inside the shaft, coins kept")
+	game.lava.surface_y = game.player.position.y + 1.0
+	await _ticks(2)
+	_check(game.state == Game.State.DEAD, "no second revive in one run")
+	game.start_run()
+	game.state = Game.State.PLAYING
+	game.lava.surface_y = game.player.position.y + 1.0
+	await _ticks(2)
+	_check(game.state == Game.State.OFFER, "a new run offers it again")
+
+
+func _test_upgrades_apply() -> void:
+	for entry: Dictionary in Catalog.UPGRADES:
+		game.save.levels[entry["id"]] = (entry["costs"] as Array).size()
+		_check(game.save.upgrade_cost(entry["id"]) == -1, "%s maxes out" % entry["id"])
+	game.apply_loadout()
+	game.start_run()
+	_check(game.player.shells == 4 and is_equal_approx(game.player.recoil_speed, 17.9), "ammo 4, recoil 17.9")
+	_check(is_equal_approx(game.time_fx.budget, 2.4), "slow-mo 2.4 s")
+	_isolate(ChunkLibrary.Kind.CRATE, Vector3(0.0, 900.0, 0.0))
+	_drop_player(Vector3(0.0, 100.0, 0.0))
+	game.coins.spawn(Vector3(4.4, 99.0, 0.0))
+	await _ticks(25)
+	_check(game.run_coins == 1, "magnet reaches 4.5 m")
+
+
+func _test_maps_differ() -> void:
+	var speeds: Array[float] = []
+	for entry: MapDef in Catalog.MAPS:
+		speeds.append(entry.speed_at(50.0))
+		game.save.owned[Catalog.KIND_MAP].append(entry.id)
+		game.save.equip(Catalog.KIND_MAP, entry.id)
+		game.apply_loadout()
+		game.start_run()
+		await _ticks(5)
+		_check(game.lava.PALETTE.get_shader_parameter("lava_color") == entry.hazard_glow, "%s glow applied" % entry.id)
+	_check(speeds[0] < speeds[1] and speeds[1] < speeds[2], "hazards escalate: %s" % [speeds])
 
 
 ## Stacks each layout (both mirrors) on itself. One success in five seeded tries proves the
@@ -298,13 +500,17 @@ func _test_all_layouts_climbable() -> void:
 
 
 func _climb_layout(index: int, mirrored: bool, attempt: int) -> int:
+	if ChunkLibrary.CHUNKS[index].has("map"):
+		game.save.owned[Catalog.KIND_MAP].append(ChunkLibrary.CHUNKS[index]["map"])
+		game.save.equip(Catalog.KIND_MAP, ChunkLibrary.CHUNKS[index]["map"])
+		game.apply_loadout()
 	game.start_run()
 	while game.spawner.chunks.size() > 1:
 		var extra: ChunkSpawner.Chunk = game.spawner.chunks.pop_back()
 		for i: int in extra.nodes.size():
 			game.spawner._pools[extra.kinds[i]].release(extra.nodes[i])
 	game.spawner.rng.seed = 500 + attempt
-	game.spawner._next_y = ChunkLibrary.HEIGHT
+	game.spawner._next_y = ChunkLibrary.HEIGHT * game.map.gap_scale
 	for i: int in 4:
 		game.spawner._spawn(ChunkLibrary.CHUNKS[index], mirrored)
 	var pilot: Autopilot = Autopilot.new()
@@ -312,12 +518,18 @@ func _climb_layout(index: int, mirrored: bool, attempt: int) -> int:
 	for i: int in 60 * 40:
 		await _ticks(1)
 		pilot.tick(game, 1.0 / 60.0)
-		if game.state == Game.State.DEAD or game.height > 42:
+		if not game.is_running() or game.height > 42:
 			break
 	return game.height
 
 
 func _test_climb() -> void:
+	game.save.owned[Catalog.KIND_MAP].append(map_id)
+	game.save.equip(Catalog.KIND_MAP, map_id)
+	if maxed:
+		for entry: Dictionary in Catalog.UPGRADES:
+			game.save.levels[entry["id"]] = (entry["costs"] as Array).size()
+	game.apply_loadout()
 	var pooled: int = game.spawner.nodes_created()
 	var heights: Array[int] = []
 	var most_coins: int = 0
@@ -329,7 +541,7 @@ func _test_climb() -> void:
 			await _ticks(1)
 			pilot.tick(game, 1.0 / 60.0)
 			most_coins = maxi(most_coins, game.coins.count)
-			if game.state == Game.State.DEAD:
+			if not game.is_running():
 				break
 		heights.append(game.height)
 		print("  run %d: %d m, %d coins, %d shots, slag %.0f m" % [

@@ -5,6 +5,9 @@ extends Obstacle
 const MODEL_WIDTH: float = 4.0
 const TOP_OFFSET: float = 0.24
 
+## One material for every ledge, so a map can change grip globally.
+const SURFACE: PhysicsMaterial = preload("res://assets/materials/ledge_surface.tres")
+
 var width: float = MODEL_WIDTH
 
 @onready var _model: Node3D = $Model

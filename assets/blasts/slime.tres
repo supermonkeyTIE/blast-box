@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="BlastStyle" format=3]
+
+[ext_resource type="Script" path="res://scripts/fx/blast_style.gd" id="1"]
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="SphereMesh" id="spark"]
+material = SubResource("mat")
+radius = 0.17
+height = 0.340
+radial_segments = 8
+rings = 5
+
+[sub_resource type="SphereMesh" id="puff"]
+material = SubResource("mat")
+radius = 0.34
+height = 0.680
+radial_segments = 10
+rings = 5
+
+[sub_resource type="Gradient" id="spark_ramp"]
+offsets = PackedFloat32Array(0, 0.25, 1)
+colors = PackedColorArray(0.941, 1, 0.69, 1, 0.651, 1, 0.18, 1, 0.247, 0.659, 0.055, 1)
+
+[sub_resource type="Gradient" id="puff_ramp"]
+offsets = PackedFloat32Array(0, 0.4, 1)
+colors = PackedColorArray(0.902, 1, 0.604, 1, 0.482, 0.91, 0.11, 1, 0.122, 0.42, 0.071, 1)
+
+[resource]
+script = ExtResource("1")
+id = &"slime"
+sound = &"blast_slime"
+display_name = "TOXIC SLIME"
+description = "Do not lick the walls"
+cost = 400
+flash_color = Color(0.549, 1, 0.165, 1)
+flash_size = 3.3
+ring_size = 0.0
+spark_mesh = SubResource("spark")
+spark_ramp = SubResource("spark_ramp")
+spark_amount = 24
+spark_speed = Vector2(6, 17)
+spark_spread = 30.0
+spark_lifetime = 0.75
+spark_gravity = Vector3(0, -34, 0)
+spark_damping = 2.0
+spark_spin = 0.0
+spark_scale = Vector2(0.45, 1.5)
+puff_mesh = SubResource("puff")
+puff_ramp = SubResource("puff_ramp")
+puff_amount = 9
+puff_gravity = Vector3(0, -7, 0)

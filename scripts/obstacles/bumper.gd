@@ -3,9 +3,11 @@ extends Obstacle
 ## Neon pad that launches the player along its own up axis.
 
 const LAUNCH_SPEED: float = 17.5
-const MAX_SPEED: float = 23.0
+const HEADROOM: float = 5.5
 ## Weaker rebound off the sides and underside.
 const BACK_SPEED: float = 9.0
+
+var launch_speed: float = LAUNCH_SPEED
 
 var _squash: float = 0.0
 
@@ -25,10 +27,10 @@ func launch_direction() -> Vector3:
 func bounce(incoming: Vector3, contact_normal: Vector3) -> Vector3:
 	var on_pad: bool = contact_normal.dot(launch_direction()) > 0.4
 	var normal: Vector3 = launch_direction() if on_pad else contact_normal
-	var least: float = LAUNCH_SPEED if on_pad else BACK_SPEED
+	var least: float = launch_speed if on_pad else BACK_SPEED
 	var along: float = incoming.dot(normal)
 	var slide: Vector3 = (incoming - normal * along) * 0.45
-	return (slide + normal * maxf(absf(along) * 1.05, least)).limit_length(MAX_SPEED)
+	return (slide + normal * maxf(absf(along) * 1.05, least)).limit_length(launch_speed + HEADROOM)
 
 
 func punch() -> void:

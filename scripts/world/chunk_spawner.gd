@@ -8,10 +8,10 @@ signal fan_hit(fan: HazardFan)
 const SPAWN_AHEAD: float = 26.0
 const RECYCLE_MARGIN: float = 3.0
 const POOL_SIZES: Dictionary[int, int] = {
-	ChunkLibrary.Kind.LEDGE: 24,
-	ChunkLibrary.Kind.BUMPER: 14,
+	ChunkLibrary.Kind.LEDGE: 26,
+	ChunkLibrary.Kind.BUMPER: 16,
 	ChunkLibrary.Kind.FAN: 14,
-	ChunkLibrary.Kind.CRATE: 24,
+	ChunkLibrary.Kind.CRATE: 38,
 }
 const SCENES: Dictionary[int, PackedScene] = {
 	ChunkLibrary.Kind.LEDGE: preload("res://scenes/obstacles/ledge.tscn"),
@@ -30,6 +30,7 @@ class Chunk:
 @export var coins: CoinField
 
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var map: MapDef = Catalog.MAPS[0]
 var chunks: Array[Chunk] = []
 
 var _pools: Dictionary[int, NodePool] = {}
@@ -46,11 +47,15 @@ func _ready() -> void:
 	child_entered_tree.connect(_connect_obstacle)
 
 
-func reset() -> void:
+func clear() -> void:
 	while not chunks.is_empty():
 		_recycle_oldest()
 	_next_y = 0.0
 	_last_pick = -1
+
+
+func reset() -> void:
+	clear()
 	_spawn(ChunkLibrary.INTRO, false)
 
 
@@ -78,6 +83,24 @@ func smash_in_cone(origin: Vector3, direction: Vector3, reach: float, min_dot: f
 					(node as Crate).smash()
 
 
+## Nearest x to `from_x` where a box fits between the obstacles at that height.
+func clear_x(from_x: float, y: float) -> float:
+	var best: float = from_x
+	var best_gap: float = -INF
+	for x: float in [from_x, 0.0, -1.5, 1.5, -3.0, 3.0, -4.6, 4.6]:
+		var gap: float = 9.0
+		for chunk: Chunk in chunks:
+			for node: Obstacle in chunk.nodes:
+				if node.active:
+					gap = minf(gap, node.position.distance_to(Vector3(x, y, 0.0)) - node.clearance())
+		if gap > 1.0:
+			return x
+		if gap > best_gap:
+			best_gap = gap
+			best = x
+	return best
+
+
 func _connect_obstacle(node: Node) -> void:
 	if node is Crate:
 		(node as Crate).smashed.connect(crate_smashed.emit)
@@ -88,7 +111,8 @@ func _connect_obstacle(node: Node) -> void:
 func _pick_layout() -> Dictionary:
 	var allowed: Array[int] = []
 	for i: int in ChunkLibrary.CHUNKS.size():
-		if ChunkLibrary.CHUNKS[i]["min"] <= _next_y and i != _last_pick:
+		var layout: Dictionary = ChunkLibrary.CHUNKS[i]
+		if layout["min"] <= _next_y * map.intensity and i != _last_pick and layout.get("map", map.id) == map.id:
 			allowed.append(i)
 	_last_pick = allowed[rng.randi_range(0, allowed.size() - 1)]
 	return ChunkLibrary.CHUNKS[_last_pick]
@@ -98,19 +122,22 @@ func _spawn(layout: Dictionary, mirrored: bool) -> void:
 	var flip: float = -1.0 if mirrored else 1.0
 	var is_intro: bool = is_zero_approx(_next_y)
 	var chunk: Chunk = Chunk.new()
-	chunk.top = _next_y + ChunkLibrary.HEIGHT
+	chunk.top = _next_y + ChunkLibrary.HEIGHT * map.gap_scale
 	for item: Array in layout["items"]:
 		var kind: int = item[0]
 		var value: float = item[3]
 		var jitter: float = 0.0 if is_intro or kind == ChunkLibrary.Kind.BUMPER else rng.randf_range(-0.3, 0.3)
-		var at: Vector3 = Vector3(flip * float(item[1]) + jitter, _next_y + float(item[2]), 0.0)
+		var at: Vector3 = Vector3(flip * float(item[1]) + jitter, _next_y + float(item[2]) * map.gap_scale, 0.0)
 		var node: Obstacle = _pools[kind].acquire()
 		var tilt: float = deg_to_rad(value) * flip if kind == ChunkLibrary.Kind.BUMPER else 0.0
 		node.activate(at, tilt)
 		if node is Ledge:
-			(node as Ledge).set_width(value)
+			(node as Ledge).set_width(value if is_intro else value * map.ledge_width_scale)
 		elif node is HazardFan:
-			(node as HazardFan).spin_speed = value * flip
+			(node as HazardFan).spin_speed = value * flip * map.fan_speed_scale
+			(node as HazardFan).set_size(map.fan_size)
+		elif node is Bumper:
+			(node as Bumper).launch_speed = map.bumper_launch
 		chunk.kinds.append(kind)
 		chunk.nodes.append(node)
 	chunks.append(chunk)
@@ -119,12 +146,12 @@ func _spawn(layout: Dictionary, mirrored: bool) -> void:
 	for node: Obstacle in chunk.nodes:
 		if node is Bumper:
 			_coin_bank_shot(chunk, node as Bumper)
-	_next_y += ChunkLibrary.HEIGHT
+	_next_y += ChunkLibrary.HEIGHT * map.gap_scale
 
 
 func _coin_arc(chunk: Chunk, path: Array, flip: float) -> void:
-	var from: Vector3 = Vector3(flip * float(path[0]), _next_y + float(path[1]), 0.0)
-	var to: Vector3 = Vector3(flip * float(path[2]), _next_y + float(path[3]), 0.0)
+	var from: Vector3 = Vector3(flip * float(path[0]), _next_y + float(path[1]) * map.gap_scale, 0.0)
+	var to: Vector3 = Vector3(flip * float(path[2]), _next_y + float(path[3]) * map.gap_scale, 0.0)
 	var amount: int = path[5]
 	for i: int in amount:
 		var t: float = float(i) / (amount - 1)
@@ -133,7 +160,7 @@ func _coin_arc(chunk: Chunk, path: Array, flip: float) -> void:
 
 ## Traces the exact flight a clean bumper launch produces.
 func _coin_bank_shot(chunk: Chunk, bumper: Bumper) -> void:
-	var velocity: Vector3 = bumper.launch_direction() * Bumper.LAUNCH_SPEED
+	var velocity: Vector3 = bumper.launch_direction() * bumper.launch_speed
 	var start: Vector3 = bumper.position + bumper.launch_direction() * 0.8
 	for i: int in 6:
 		var t: float = 0.1 + 0.095 * i

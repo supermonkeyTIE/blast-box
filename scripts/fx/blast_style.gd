@@ -3,15 +3,30 @@ extends Resource
 ## One unlockable blast look. New styles are just new .tres files using this resource.
 
 @export var id: StringName = &"foundry"
-@export var display_name: String = "Foundry Blast"
+@export var display_name: String = ""
+@export var description: String = ""
+@export var cost: int = 0
+@export var sound: StringName = &"blast_foundry"
 
 @export_group("Flash")
 @export var flash_color: Color = Color("ff9a26")
 @export var flash_size: float = 3.4
 @export var flash_time: float = 0.13
 
+@export_group("Ring")
+## Zero disables the ring.
+@export var ring_size: float = 0.0
+@export var ring_time: float = 0.3
+@export var ring_inner: Color = Color("5cf2ff")
+@export var ring_outer: Color = Color("a040ff")
+
 @export_group("Sparks")
 @export var spark_mesh: Mesh
+## Takes the mesh from an imported model instead of spark_mesh.
+@export var spark_scene: PackedScene
+## Each spark picks one random colour from here, multiplied with spark_ramp.
+@export var spark_colors: Gradient
+@export var spark_scale: Vector2 = Vector2(0.5, 1.2)
 @export var spark_ramp: Gradient
 @export var spark_amount: int = 26
 @export var spark_speed: Vector2 = Vector2(9.0, 20.0)

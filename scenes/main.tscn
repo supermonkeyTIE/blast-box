@@ -19,13 +19,19 @@
 [ext_resource type="Script" path="res://scripts/world/height_markers.gd" id="19"]
 [ext_resource type="Script" path="res://scripts/fx/blast_pool.gd" id="20"]
 [ext_resource type="Script" path="res://scripts/fx/debris_field.gd" id="21"]
+[ext_resource type="Script" path="res://scripts/core/sfx.gd" id="22"]
+[ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="23"]
+[ext_resource type="Script" path="res://scripts/ui/shop_screen.gd" id="24"]
+[ext_resource type="Script" path="res://scripts/ui/map_screen.gd" id="25"]
+[ext_resource type="Script" path="res://scripts/ui/revive_screen.gd" id="26"]
+[ext_resource type="Script" path="res://scripts/ui/game_over_screen.gd" id="27"]
 
 [sub_resource type="Environment" id="env"]
 background_mode = 1
 background_color = Color(0.035, 0.05, 0.09, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.62, 0.72, 0.95, 1)
-ambient_light_energy = 0.55
+ambient_light_energy = 0.45
 
 [sub_resource type="PhysicsMaterial" id="wall"]
 friction = 0.1
@@ -53,7 +59,7 @@ environment = SubResource("env")
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-48, -28, 0)
 light_color = Color(1, 0.95, 0.86, 1)
-light_energy = 0.95
+light_energy = 0.8
 shadow_opacity = 0.55
 shadow_enabled = true
 directional_shadow_mode = 0
@@ -136,6 +142,16 @@ position = Vector3(0.2, 0.98, 0.4)
 cast_shadow = 0
 mesh = SubResource("pip")
 
+[node name="C" type="MeshInstance3D" parent="AimIndicator/Pips"]
+position = Vector3(0, 0.98, 0.4)
+cast_shadow = 0
+mesh = SubResource("pip")
+
+[node name="D" type="MeshInstance3D" parent="AimIndicator/Pips"]
+position = Vector3(0, 0.98, 0.4)
+cast_shadow = 0
+mesh = SubResource("pip")
+
 [node name="Meter" type="MeshInstance3D" parent="AimIndicator"]
 position = Vector3(0, 1.28, 0.4)
 visible = false
@@ -149,4 +165,25 @@ style = ExtResource("7")
 [node name="DebrisField" type="Node3D" parent="."]
 script = ExtResource("21")
 
+[node name="Sfx" type="Node" parent="."]
+script = ExtResource("22")
+
 [node name="Hud" parent="." instance=ExtResource("6")]
+
+[node name="Screens" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="MainMenu" type="Control" parent="Screens"]
+script = ExtResource("23")
+
+[node name="Shop" type="Control" parent="Screens"]
+script = ExtResource("24")
+
+[node name="MapSelect" type="Control" parent="Screens"]
+script = ExtResource("25")
+
+[node name="Revive" type="Control" parent="Screens"]
+script = ExtResource("26")
+
+[node name="GameOver" type="Control" parent="Screens"]
+script = ExtResource("27")

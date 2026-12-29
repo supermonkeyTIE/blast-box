@@ -2,6 +2,7 @@ class_name ChunkLibrary
 extends RefCounted
 ## Authored 12 m layouts. The spawner mirrors and jitters them.
 ## Item: [kind, x, y, value] where value is ledge width, bumper tilt in degrees, or fan spin.
+## Optional "map" limits a layout to one map.
 ## Coin path: [from_x, from_y, to_x, to_y, arc_height, amount].
 
 enum Kind { LEDGE, BUMPER, FAN, CRATE }
@@ -73,6 +74,34 @@ const CHUNKS: Array[Dictionary] = [
 		"items": [
 			[Kind.BUMPER, 0.0, 1.0, 0.0], [Kind.FAN, -3.6, 4.6, 7.0], [Kind.FAN, 3.6, 6.4, -7.0],
 			[Kind.CRATE, 0.0, 7.4, 0.0], [Kind.LEDGE, -3.8, 9.8, 2.6],
+		],
+		"coins": [],
+	},
+	{
+		"min": 0,
+		"map": &"cryo",
+		"items": [
+			[Kind.BUMPER, -4.5, 1.0, -26.0], [Kind.BUMPER, 4.5, 4.4, 26.0], [Kind.BUMPER, -4.5, 7.8, -26.0],
+			[Kind.LEDGE, 1.8, 10.4, 3.0],
+		],
+		"coins": [],
+	},
+	{
+		"min": 0,
+		"map": &"scrapyard",
+		"items": [
+			[Kind.LEDGE, 3.6, 1.0, 3.2], [Kind.CRATE, -4.0, 2.2, 0.0], [Kind.CRATE, -1.6, 4.2, 0.0],
+			[Kind.CRATE, 0.6, 6.2, 0.0], [Kind.CRATE, 2.8, 8.2, 0.0], [Kind.FAN, -3.4, 8.6, 5.0],
+		],
+		"coins": [],
+	},
+	{
+		"min": 24,
+		"map": &"scrapyard",
+		"items": [
+			[Kind.LEDGE, 0.0, 1.0, 3.2], [Kind.CRATE, -4.0, 3.8, 0.0], [Kind.CRATE, 4.0, 3.8, 0.0],
+			[Kind.FAN, 0.0, 5.6, 5.0], [Kind.CRATE, -4.0, 7.4, 0.0], [Kind.CRATE, 4.0, 7.4, 0.0],
+			[Kind.CRATE, 0.0, 9.8, 0.0],
 		],
 		"coins": [],
 	},

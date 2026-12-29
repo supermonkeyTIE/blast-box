@@ -26,6 +26,7 @@ var _spent: StandardMaterial3D = _flat(Color("39435a"))
 func _ready() -> void:
 	for child: Node in _pip_root.get_children():
 		_pips.append(child as MeshInstance3D)
+	layout_pips()
 	for mesh: Node in _arrow.find_children("*", "MeshInstance3D", true, false):
 		(mesh as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_meter.material_override = _flat(Color("14e3f2"))
@@ -40,6 +41,14 @@ func _ready() -> void:
 	add_child(_dots)
 	player.shells_changed.connect(_on_shells_changed)
 	player.dry_fired.connect(func() -> void: _pip_shake = 1.0)
+	_on_shells_changed(player.shells)
+
+
+## Shows one pip per shell the player can carry.
+func layout_pips() -> void:
+	for i: int in _pips.size():
+		_pips[i].visible = i < player.max_shells
+		_pips[i].position.x = (i - (player.max_shells - 1) * 0.5) * 0.36
 	_on_shells_changed(player.shells)
 
 
@@ -65,7 +74,7 @@ func _process(delta: float) -> void:
 
 	var slow: bool = time_fx.is_slow()
 	_meter.visible = slow
-	_meter.scale.x = maxf(time_fx.budget / TimeFx.SLOW_BUDGET, 0.01)
+	_meter.scale.x = maxf(time_fx.budget / time_fx.max_budget, 0.01)
 	_update_dots(aim, armed and aim_input.holding)
 
 

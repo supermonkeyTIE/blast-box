@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="MapDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/map_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cryo"
+display_name = "CRYO REACTOR"
+tagline = "Wide gaps, icy ledges, wild bumpers"
+hazard_name = "CRYO-PLASMA"
+difficulty = 2
+unlock_coins = 150
+unlock_height = 75
+coin_multiplier = 1.5
+hazard_speed = 1.65
+hazard_per_metre = 0.013
+hazard_max_speed = 5.2
+hazard_max_lag = 18.5
+gap_scale = 1.14
+ledge_friction = 0.32
+bumper_launch = 20.5
+fan_speed_scale = 1.1
+intensity = 1.3
+wall_tint = Color(0.98, 0.6, 0.98, 1)
+accent = Color(0.361, 0.949, 1.000, 1)
+sun_color = Color(0.839, 0.910, 1.000, 1)
+ambient_color = Color(0.66, 0.68, 0.95, 1)
+background = Color(0.03, 0.022, 0.09, 1)
+marker_color = Color(0.6, 0.9, 1, 0.42)
+hazard_deep = Color(0.165, 0.122, 0.722, 1)
+hazard_mid = Color(0.118, 0.608, 0.941, 1)
+hazard_hot = Color(0.722, 0.984, 1.000, 1)
+hazard_glow = Color(0.16, 0.62, 0.8, 1)
+hazard_flow = 1.7
+hazard_veins = "1.0"

@@ -11,6 +11,8 @@ const REHIT_DELAY: float = 0.35
 var spin_speed: float = 6.0
 var _cooldown: float = 0.0
 
+@onready var _model: Node3D = $Model
+@onready var _shape: CylinderShape3D = ($Shape as CollisionShape3D).shape
 @onready var _blades: Node3D = $Model.find_child("Blades", true, false)
 
 
@@ -20,6 +22,11 @@ func knockback_for(at: Vector3) -> Vector3:
 	if away.length_squared() < 0.01:
 		away = Vector3.DOWN
 	return away.normalized() * KNOCKBACK_SPEED
+
+
+func set_size(value: float) -> void:
+	_model.scale = Vector3.ONE * value
+	_shape.radius = RADIUS * value
 
 
 func clearance() -> float:

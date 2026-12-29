@@ -9,6 +9,10 @@ const MAX_SHAKE: float = 0.55
 
 var view_y: float = LOOK_AHEAD
 
+const SHOWCASE_DISTANCE: float = 7.0
+
+var _showcase: bool = false
+var _focus: Vector2 = Vector2.ZERO
 var _trauma: float = 0.0
 var _clock: float = 0.0
 
@@ -18,7 +22,18 @@ func _ready() -> void:
 	_fit()
 
 
+## Close-up on the hovering box. `focus` is where it sits on screen: (0, 0) is the centre,
+## (1, 1) the top right corner.
+func showcase(target_y: float, focus: Vector2) -> void:
+	_showcase = true
+	_focus = focus
+	view_y = target_y
+	_fit()
+
+
 func snap_to(player_y: float) -> void:
+	_showcase = false
+	_fit()
 	view_y = player_y + LOOK_AHEAD
 	_trauma = 0.0
 
@@ -47,4 +62,11 @@ func _process(delta: float) -> void:
 func _fit() -> void:
 	var size: Vector2 = get_viewport().get_visible_rect().size
 	var half_tan: float = tan(deg_to_rad(fov * 0.5)) * size.x / maxf(size.y, 1.0)
+	if _showcase:
+		position.z = SHOWCASE_DISTANCE
+		h_offset = -_focus.x * half_tan * SHOWCASE_DISTANCE
+		v_offset = -_focus.y * tan(deg_to_rad(fov * 0.5)) * SHOWCASE_DISTANCE
+		return
+	h_offset = 0.0
+	v_offset = 0.0
 	position.z = maxf(BASE_DISTANCE, (ShaftWalls.HALF_WIDTH + 0.4) / half_tan + ShaftWalls.FRONT_Z)

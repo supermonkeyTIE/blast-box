@@ -2,10 +2,15 @@
 
 [ext_resource type="Script" path="res://scripts/fx/blast_effect.gd" id="1"]
 [ext_resource type="Shader" path="res://assets/shaders/glow_quad.gdshader" id="2"]
+[ext_resource type="Shader" path="res://assets/shaders/ring.gdshader" id="3"]
 
 [sub_resource type="ShaderMaterial" id="glow"]
 resource_local_to_scene = true
 shader = ExtResource("2")
+
+[sub_resource type="ShaderMaterial" id="ring"]
+resource_local_to_scene = true
+shader = ExtResource("3")
 
 [sub_resource type="QuadMesh" id="quad"]
 
@@ -21,10 +26,16 @@ material_override = SubResource("glow")
 cast_shadow = 0
 mesh = SubResource("quad")
 
+[node name="Ring" type="MeshInstance3D" parent="."]
+material_override = SubResource("ring")
+cast_shadow = 0
+mesh = SubResource("quad")
+
 [node name="Sparks" type="CPUParticles3D" parent="."]
 cast_shadow = 0
 emitting = false
 one_shot = true
+local_coords = true
 explosiveness = 0.95
 particle_flag_align_y = false
 angle_max = 360.0
@@ -36,6 +47,7 @@ scale_amount_curve = SubResource("shrink")
 cast_shadow = 0
 emitting = false
 one_shot = true
+local_coords = true
 explosiveness = 0.9
 damping_min = 7.0
 damping_max = 7.0

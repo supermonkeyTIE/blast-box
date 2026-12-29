@@ -5,9 +5,8 @@ extends Node3D
 
 signal collected(at: Vector3)
 
-const CAPACITY: int = 192
+const CAPACITY: int = 256
 const PICKUP_RADIUS: float = 0.95
-const MAGNET_RADIUS: float = 2.4
 const MAGNET_SPEED: float = 24.0
 const BURST_FLOAT_TIME: float = 0.3
 const COIN: PackedScene = preload("res://assets/models/coin.glb")
@@ -15,6 +14,7 @@ const COIN: PackedScene = preload("res://assets/models/coin.glb")
 enum { IDLE, BURST, MAGNET }
 
 var count: int = 0
+var magnet_radius: float = 2.4
 
 var _pos: PackedVector3Array = PackedVector3Array()
 var _vel: PackedVector3Array = PackedVector3Array()
@@ -61,7 +61,7 @@ func step(delta: float, player_pos: Vector3, lava_y: float) -> void:
 		var distance: float = to_player.length()
 		match _state[i]:
 			IDLE:
-				if distance < MAGNET_RADIUS:
+				if distance < magnet_radius:
 					_state[i] = MAGNET
 			BURST:
 				_pos[i] += _vel[i] * delta

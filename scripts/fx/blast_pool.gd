@@ -23,6 +23,14 @@ func play(origin: Vector3, direction: Vector3) -> void:
 	_next = (_next + 1) % SIZE
 
 
+## Applies a new style to the whole pool now, not in the middle of a run.
+func equip(new_style: BlastStyle) -> void:
+	if style != new_style:
+		style = new_style
+		for effect: BlastEffect in _effects:
+			effect.set_style(style)
+
+
 ## Draws every blast once, hidden behind the back wall, so shaders compile during load.
 func prewarm(at: Vector3) -> void:
 	for i: int in SIZE:

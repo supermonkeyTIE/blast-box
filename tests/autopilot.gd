@@ -14,7 +14,7 @@ var _wait: float = 0.0
 func tick(game: Game, delta: float) -> void:
 	_wait -= delta
 	var player: Player = game.player
-	if _wait > 0.0 or player.shells == 0 or game.state == Game.State.DEAD:
+	if _wait > 0.0 or player.shells == 0 or not game.is_running():
 		return
 	if not player.grounded:
 		if player.linear_velocity.y > 1.0 or _score(game, player.position, player.linear_velocity, 0) > player.position.y - 1.5:
@@ -74,6 +74,6 @@ func _score(game: Game, at: Vector3, velocity: Vector3, spare: int) -> float:
 		for i: int in 9:
 			var angle: float = deg_to_rad(20.0 + 17.5 * i)
 			var recoil: Vector3 = Vector3(cos(angle), sin(angle), 0.0)
-			var next: Vector3 = apex_velocity * Player.CARRY + recoil * Player.RECOIL_SPEED
+			var next: Vector3 = apex_velocity * Player.CARRY + recoil * game.player.recoil_speed
 			best = maxf(best, _score(game, apex_at, next, 0) - 1.0)
 	return best
