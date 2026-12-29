@@ -3,8 +3,11 @@
 # Usage: GODOT=/path/to/godot_console.exe tests/run_tests.sh
 cd "$(dirname "$0")/.." || exit 1
 : "${GODOT:=godot}"
+# macOS has no timeout either; perl's alarm kills the exec'd process the same way.
+command -v timeout >/dev/null || timeout() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
 out=$(mktemp -d)
-jobs_max=$(( $(nproc) / 2 )); [ "$jobs_max" -lt 1 ] && jobs_max=1; [ "$jobs_max" -gt 8 ] && jobs_max=8
+cores=$(nproc 2>/dev/null || sysctl -n hw.ncpu)  # macOS has no nproc
+jobs_max=$(( cores / 2 )); [ "$jobs_max" -lt 1 ] && jobs_max=1; [ "$jobs_max" -gt 8 ] && jobs_max=8
 
 shard() { # name, args...
 	local name=$1; shift
@@ -31,6 +34,7 @@ for map in cryo scrapyard; do
 	done
 done
 shard meta --only=_test_skins_and_audio,_test_save_data,_test_menu_to_game_over_flow,_test_revive,_test_upgrades_apply,_test_maps_differ
+shard tutorial --only=_test_start_grace,_test_tutorial_flow,_test_tutorial_saving,_test_tutorial_layout,_test_shop_focus_labels
 shard core --only=_test_models,_test_boot,_test_recoil_and_shell_limit,_test_ledge_refill,_test_bumper,_test_crate,_test_fan,_test_slowmo,_test_mouse_and_touch,_test_coins,_test_game_over_and_retry,_test_sdk_guard
 wait
 

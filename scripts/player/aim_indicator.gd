@@ -10,6 +10,9 @@ const DOT_STEP: float = 0.055
 @export var time_fx: TimeFx
 @export var aim_input: AimInput
 
+## Pulses the arrow to invite the first aim.
+var coaching: bool = false
+
 var _pip_pop: float = 0.0
 var _pip_shake: float = 0.0
 var _clock: float = 0.0
@@ -65,7 +68,12 @@ func _process(delta: float) -> void:
 	var aim: Vector3 = aim_input.direction
 	var armed: bool = player.shells > 0
 	var size: float = (1.15 + 0.08 * sin(_clock * 9.0)) if aim_input.holding else 0.95
-	_arrow.position = aim * 1.05 + Vector3(0.0, 0.0, 0.3)
+	var reach: float = 1.05
+	if coaching and not aim_input.holding:
+		var beat: float = 0.5 + 0.5 * sin(_clock * 5.0)
+		size = lerpf(0.95, 1.3, beat)
+		reach = lerpf(1.05, 1.25, beat)
+	_arrow.position = aim * reach + Vector3(0.0, 0.0, 0.3)
 	_arrow.basis = Basis(Vector3.BACK, atan2(aim.y, aim.x) - PI * 0.5).scaled(
 			Vector3.ONE * (size if armed else 0.5))
 

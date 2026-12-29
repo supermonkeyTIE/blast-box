@@ -19,6 +19,9 @@ extends Resource
 @export var hazard_per_metre: float = 0.011
 @export var hazard_max_speed: float = 4.6
 @export var hazard_max_lag: float = 20.0
+## Speed multiplier at the bottom, easing to full speed at `hazard_ease_height` metres.
+@export_range(0.1, 1.0) var hazard_ease_scale: float = 1.0
+@export var hazard_ease_height: float = 0.0
 
 @export_group("Shaft tuning")
 @export var gap_scale: float = 1.0
@@ -53,4 +56,7 @@ func multiplier_text() -> String:
 
 
 func speed_at(height: float) -> float:
-	return minf(hazard_speed + maxf(height, 0.0) * hazard_per_metre, hazard_max_speed)
+	var speed: float = minf(hazard_speed + maxf(height, 0.0) * hazard_per_metre, hazard_max_speed)
+	if height < hazard_ease_height:
+		speed *= lerpf(hazard_ease_scale, 1.0, maxf(height, 0.0) / hazard_ease_height)
+	return speed

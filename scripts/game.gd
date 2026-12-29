@@ -12,6 +12,8 @@ const SHOWCASE_AT: Vector3 = Vector3(0.0, 6.0, 0.0)
 const REVIVE_HEIGHT: float = 15.0
 const THRUST_TIME: float = 0.75
 const REVIVE_GRACE: float = 1.5
+## The hazard sleeps until the first shot, then waits this long before it starts to rise.
+const START_GRACE: float = 3.0
 
 var state: State = State.MENU
 var height: int = 0
@@ -31,6 +33,7 @@ var _puff: float = 0.0
 @onready var aim: AimInput = $AimInput
 @onready var indicator: AimIndicator = $AimIndicator
 @onready var time_fx: TimeFx = $TimeFx
+@onready var tutorial: Tutorial = $Tutorial
 @onready var camera: CameraRig = $CameraRig
 @onready var spawner: ChunkSpawner = $ChunkSpawner
 @onready var coins: CoinField = $CoinField
@@ -100,6 +103,7 @@ func open_maps() -> void:
 
 ## Starts a run in place: no scene reload, so a retry is a single frame.
 func start_run() -> void:
+	tutorial.stop()
 	_close_screens()
 	height = 0
 	run_coins = 0
@@ -118,6 +122,8 @@ func start_run() -> void:
 	spawner.update(camera.view_y, lava.surface_y)
 	hud.show_run(save.best_for(map.id))
 	state = State.READY
+	if not save.tutorial_completed:
+		tutorial.begin()
 
 
 func retry() -> void:
@@ -135,6 +141,9 @@ func fire(direction: Vector3) -> void:
 	if player.fire(direction) and state == State.READY:
 		state = State.PLAYING
 		lava.rising = true
+		lava.hold = START_GRACE
+		time_fx.refill()
+		tutorial.on_fired()
 		hud.hide_hint()
 		sdk.gameplay_start()
 
@@ -184,6 +193,9 @@ func _connect_run() -> void:
 	spawner.crate_smashed.connect(_on_crate_smashed)
 	spawner.fan_hit.connect(_on_fan_hit)
 	coins.collected.connect(_on_coin_collected)
+	player.refilled.connect(tutorial.on_reloaded)
+	tutorial.step_changed.connect(_on_tutorial_step)
+	tutorial.completed.connect(save.complete_tutorial)
 	time_fx.slow_changed.connect(func(active: bool) -> void: sfx.play(&"slow_in" if active else &"slow_out", 1.0, -4.0))
 
 
@@ -221,6 +233,7 @@ func _close_screens() -> void:
 
 func _enter_showcase() -> void:
 	state = State.MENU
+	tutorial.stop()
 	_close_screens()
 	hud.hide_run()
 	aim.enabled = false
@@ -316,8 +329,14 @@ func _step_thrust(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	visual.aim = Vector3.DOWN if state == State.THRUST else aim.direction
-	time_fx.slowmo_requested = state == State.PLAYING and aim.holding \
-			and not player.grounded and player.shells > 0
+	if state == State.READY:
+		tutorial.set_holding(aim.holding)
+	# The first-ever aim slows time on the ledge too, so the prompt shows what it promises.
+	var practising: bool = state == State.READY and tutorial.is_aiming_lesson()
+	if practising:
+		time_fx.refill()  # practice is free and never runs out mid-lesson
+	time_fx.slowmo_requested = aim.holding and player.shells > 0 \
+			and (practising or (state == State.PLAYING and not player.grounded))
 	hud.set_slow(1.0 - Engine.time_scale if time_fx.is_slow() else 0.0)
 	if is_running():
 		hud.set_height(maxi(floori(player.global_position.y - START.y), 0))
@@ -347,6 +366,7 @@ func _earned() -> int:
 
 ## The box touched the hazard: offer the one revive, otherwise go to the results.
 func _melt() -> void:
+	tutorial.stop()
 	aim.enabled = false
 	aim.cancel()
 	player.die()
@@ -414,6 +434,14 @@ func _on_blasted(origin: Vector3, direction: Vector3) -> void:
 	visual.kick_nozzle()
 	camera.shake(blasts.style.shake)
 	spawner.smash_in_cone(player.global_position, direction, BLAST_REACH, 0.75)
+
+
+func _on_tutorial_step(step: Tutorial.Step) -> void:
+	indicator.coaching = step == Tutorial.Step.AIM
+	if step == Tutorial.Step.OFF:
+		hud.fade_prompt()
+	else:
+		hud.show_prompt(Tutorial.PROMPTS[step])
 
 
 func _on_refilled() -> void:

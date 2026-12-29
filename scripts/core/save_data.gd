@@ -11,6 +11,7 @@ var levels: Dictionary[StringName, int] = {}
 var owned: Dictionary[StringName, Array] = {}
 var equipped: Dictionary[StringName, StringName] = {}
 var muted: bool = false
+var tutorial_completed: bool = false
 ## Counts saves; the copy that has seen more play wins when merging with the cloud.
 var revision: int = 0
 
@@ -28,6 +29,7 @@ func _init(path: String = "user://blast_box.cfg") -> void:
 	else:  # Pass 1 saves
 		coins = int(config.get_value("progress", "total_coins", 0))
 		bests[Catalog.MAPS[0].id] = int(config.get_value("progress", "best_height", 0))
+		tutorial_completed = best_overall() > 0
 
 
 func best_for(map_id: StringName) -> int:
@@ -116,6 +118,12 @@ func set_muted(value: bool) -> void:
 	save()
 
 
+func complete_tutorial() -> void:
+	if not tutorial_completed:
+		tutorial_completed = true
+		save()
+
+
 func save() -> void:
 	revision += 1
 	_write()
@@ -130,7 +138,9 @@ func merge_cloud(json: String) -> bool:
 	var data: Variant = parser.data
 	if not data is Dictionary or int((data as Dictionary).get("revision", 0)) <= revision:
 		return false
+	var was_taught: bool = tutorial_completed
 	_apply(data)
+	tutorial_completed = tutorial_completed or was_taught
 	_write()
 	return true
 
@@ -147,6 +157,7 @@ func _to_dict() -> Dictionary:
 	return {
 		"revision": revision, "coins": coins, "bests": bests, "levels": levels,
 		"owned": owned, "equipped": equipped, "muted": muted,
+		"tutorial_completed": tutorial_completed,
 	}
 
 
@@ -161,6 +172,8 @@ func _apply(data: Dictionary) -> void:
 	var saved_bests: Dictionary = data.get("bests", {})
 	for map: MapDef in Catalog.MAPS:
 		bests[map.id] = maxi(int(saved_bests.get(String(map.id), 0)), 0)
+	# Saves from before the tutorial existed belong to players who already know the game.
+	tutorial_completed = bool(data.get("tutorial_completed", best_overall() > 0))
 	var saved_levels: Dictionary = data.get("levels", {})
 	for entry: Dictionary in Catalog.UPGRADES:
 		var id: StringName = entry["id"]

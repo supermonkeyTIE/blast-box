@@ -25,6 +25,7 @@
 [ext_resource type="Script" path="res://scripts/ui/map_screen.gd" id="25"]
 [ext_resource type="Script" path="res://scripts/ui/revive_screen.gd" id="26"]
 [ext_resource type="Script" path="res://scripts/ui/game_over_screen.gd" id="27"]
+[ext_resource type="Script" path="res://scripts/core/tutorial.gd" id="28"]
 
 [sub_resource type="Environment" id="env"]
 background_mode = 1
@@ -70,6 +71,9 @@ script = ExtResource("14")
 
 [node name="TimeFx" type="Node" parent="."]
 script = ExtResource("13")
+
+[node name="Tutorial" type="Node" parent="."]
+script = ExtResource("28")
 
 [node name="ShaftWalls" type="Node3D" parent="."]
 script = ExtResource("16")

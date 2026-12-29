@@ -34,7 +34,7 @@ const BLASTS: Array[BlastStyle] = [
 const UPGRADES: Array[Dictionary] = [
 	{"id": AMMO, "name": "AMMO CAPACITY", "unit": "%d shells", "values": [2, 3, 4], "costs": [150, 450]},
 	{"id": POWER, "name": "BLAST POWER", "unit": "%.1f m/s recoil", "values": [15.5, 16.3, 17.1, 17.9], "costs": [80, 200, 420]},
-	{"id": FOCUS, "name": "SLOW-MO FOCUS", "unit": "%.1f s slow-mo", "values": [1.2, 1.6, 2.0, 2.4], "costs": [60, 150, 320]},
+	{"id": FOCUS, "name": "SLOW-MO FOCUS", "unit": "%.1f s slow-mo", "values": [2.6, 3.1, 3.6, 4.1, 4.6], "costs": [60, 150, 320, 600]},
 	{"id": MAGNET, "name": "COIN MAGNET", "unit": "%.1f m reach", "values": [2.4, 3.2, 4.0, 5.0], "costs": [50, 120, 260]},
 ]
 
