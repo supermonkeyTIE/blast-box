@@ -10,6 +10,8 @@ const DOT_STEP: float = 0.055
 @export var time_fx: TimeFx
 @export var aim_input: AimInput
 
+var path: ShaftPath
+
 ## Pulses the arrow to invite the first aim.
 var coaching: bool = false
 
@@ -92,11 +94,11 @@ func _update_dots(aim: Vector3, show_dots: bool) -> void:
 	if show_dots:
 		var velocity: Vector3 = player.predict_velocity(aim)
 		var gravity: float = player.gravity_strength()
-		var limit: float = ShaftWalls.HALF_WIDTH - Player.HALF_SIZE
 		for i: int in DOTS:
 			var t: float = DOT_STEP * (i + 1.5)
 			var at: Vector3 = global_position + Player.flight_offset(velocity, gravity, player.linear_damp, t)
-			if absf(at.x) > limit:
+			var span: Vector2 = path.span(at.y)
+			if at.x < span.x + Player.HALF_SIZE or at.x > span.y - Player.HALF_SIZE:
 				break
 			var dot: Basis = Basis.from_scale(Vector3.ONE * (1.0 - 0.055 * i))
 			_dots.multimesh.set_instance_transform(i, Transform3D(dot, at))

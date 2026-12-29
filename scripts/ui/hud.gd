@@ -4,6 +4,7 @@ extends CanvasLayer
 
 var _shown_height: int = -1
 var _shown_coins: int = -1
+var power: PowerHud = PowerHud.new()
 var _prompt: TutorialPrompt = TutorialPrompt.new()
 
 @onready var _run: Control = $Run
@@ -15,6 +16,7 @@ var _prompt: TutorialPrompt = TutorialPrompt.new()
 
 
 func _ready() -> void:
+	_run.add_child(power)
 	_run.add_child(_prompt)
 	get_window().size_changed.connect(_fit_orientation)
 	_fit_orientation()
@@ -23,6 +25,7 @@ func _ready() -> void:
 func show_run(best: int) -> void:
 	_run.visible = true
 	_hint.visible = true
+	power.dismiss()
 	_prompt.dismiss()
 	_best.text = "BEST %d M" % best if best > 0 else ""
 	set_height(0)
@@ -31,6 +34,7 @@ func show_run(best: int) -> void:
 
 func hide_run() -> void:
 	_run.visible = false
+	power.dismiss()
 	_prompt.dismiss()
 	set_slow(0.0)
 

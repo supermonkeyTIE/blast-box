@@ -20,6 +20,16 @@ func deactivate() -> void:
 	process_mode = Node.PROCESS_MODE_DISABLED
 
 
-## Rough radius used to keep coins out of the obstacle.
+## Rough radius used to keep the player clear of the obstacle after a flight.
 func clearance() -> float:
 	return 1.4
+
+
+## True when a coin at this offset would sit inside the obstacle.
+func blocks_coin(offset: Vector3) -> bool:
+	return absf(offset.x) < clearance() + 0.4 and absf(offset.y) < clearance()
+
+
+## Where a blast from `origin` would strike first.
+func nearest_point(_origin: Vector3) -> Vector3:
+	return position

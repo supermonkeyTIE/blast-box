@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/obstacles/vent.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/vent.glb" id="2"]
+
+[node name="Vent" type="Area3D"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("1")
+
+[node name="Model" parent="." instance=ExtResource("2")]
+position = Vector3(0, 0, -1.7)

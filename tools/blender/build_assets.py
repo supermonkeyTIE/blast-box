@@ -732,6 +732,113 @@ def rock_trim(new):
     b.finish(sharp=20)
 
 
+def crate_power(new):
+    """Same outline as the crate, but armoured with glowing gold and cyan trim."""
+    b = new("Crate")
+    b.box((1.04, 1.04, 1.04), (0, 0, 0), "charcoal", 0.06, 1)
+    s = 0.5
+    for x in (-s, s):
+        for y in (-s, s):
+            b.box((0.16, 0.16, 1.14), (x, y, 0), "gold", 0.035, 1)
+    for z in (-s, s):
+        for y in (-s, s):
+            b.box((1.1, 0.15, 0.16), (0, y, z), "gold", 0.035, 1)
+        for x in (-s, s):
+            b.box((0.15, 1.1, 0.16), (x, 0, z), "gold", 0.035, 1)
+    # Lightning badge over a cyan core, bright enough to spot from the bottom of the screen
+    b.cyl(0.36, 0.1, (0, -0.54, 0), "cyan", sides=6, bevel=0.02, rot=FRONT)
+    b.prism([(0.1, 0.27), (-0.17, -0.04), (-0.02, -0.04), (-0.1, -0.27), (0.17, 0.05), (0.02, 0.05)], -0.66, -0.55, "glow_white")
+    for x in (-s, s):
+        for z in (-s, s):
+            b.box((0.27, 0.27, 0.27), (x, -s, z), "cyan", 0.06, 1)
+    b.finish()
+
+
+def ice_ramp(new):
+    """3.4 m slab of ice, tilted by the game."""
+    b = new("Ramp")
+    b.box((3.4, 1.8, 0.34), (0, 0, 0), "metal", 0.1, 1)
+    b.box((3.1, 1.6, 0.08), (0, 0, 0.17), "metal_lt", 0.03, 1)
+    for x in (-1.1, -0.2, 0.9):  # skid marks of light
+        b.box((0.5, 1.3, 0.02), (x, 0, 0.215), "cyan", rot=[("Z", 30)])
+    b.box((3.0, 0.06, 0.1), (0, -0.91, 0.02), "cyan", 0.02, 1)
+    for i, (x, h) in enumerate(((-1.35, 0.42), (-0.8, 0.26), (-0.2, 0.5), (0.45, 0.3), (0.95, 0.46), (1.4, 0.24))):
+        b.cyl(0.02, h, (x, -0.55 + 0.35 * (i % 3), -0.14 - h / 2), "metal_lt", r2=0.13, sides=5)
+    b.finish(sharp=25)
+
+
+def vent(new):
+    """Cold-air grille that hangs behind the play plane. Air leaves upwards."""
+    b = new("Vent")
+    b.box((2.7, 1.3, 0.34), (0, 0, 0), "metal_dk", 0.08, 1)
+    b.box((2.4, 1.0, 0.1), (0, 0, 0.17), "cyan_dk", 0.02, 1)
+    for i in range(6):
+        b.box((0.14, 1.0, 0.14), (-1.0 + 0.4 * i, 0, 0.21), "metal_lt", 0.03, 1, rot=[("Y", 20)])
+    b.box((2.3, 0.06, 0.12), (0, -0.67, 0), "cyan", 0.02, 1)
+    for x in (-0.95, 0.95):
+        b.cyl(0.24, 0.7, (x, 0.1, -0.45), "metal", sides=8, bevel=0.03)
+        b.cyl(0.28, 0.1, (x, 0.1, -0.35), "cyan", sides=8)
+    b.finish()
+
+
+def rail(new):
+    """Track behind a shifting bumper, 1 m long and stretched by the game."""
+    b = new("Rail")
+    b.box((1.0, 0.16, 0.3), (0, 0, 0), "charcoal")
+    b.box((1.0, 0.06, 0.09), (0, -0.09, 0), "yellow")
+    b.finish()
+
+
+def cryo_panel(new):
+    """4 x 4 m of cut ice: big mirrored facets around a raised crystal, framed by a coolant line."""
+    b = new("Panel")
+    uv = b.uv
+    b.box((4.0, 0.2, 4.0), (0, 0.32, 0), "slate_dk")
+    outer = [(-2, -1.86), (0, -1.86), (2, -1.86), (2, 0), (2, 1.86), (0, 1.86), (-2, 1.86), (-2, 0)]
+    inner = [(-0.95, -0.95), (0, -1.3), (0.95, -0.95), (1.3, 0), (0.95, 0.95), (0, 1.3), (-0.95, 0.95), (-1.3, 0)]
+    ring_a = [b.bm.verts.new((x, 0.2, z)) for x, z in outer]
+    ring_b = [b.bm.verts.new((x, -0.12, z)) for x, z in inner]
+    peak = b.bm.verts.new((0.25, -0.02, 0.3))
+    tones = ("metal", "metal_lt", "slate_lt", "metal", "slate_lt")
+
+    def tri(points, tone):
+        face = b.bm.faces.new(points)
+        face.normal_update()
+        if face.normal.y > 0:
+            face.normal_flip()
+        face.smooth = True
+        for loop in face.loops:
+            loop[uv].uv = cell_uv(tone)
+    for i in range(8):
+        j = (i + 1) % 8
+        tri((ring_a[i], ring_a[j], ring_b[i]), tones[i % 5])
+        tri((ring_a[j], ring_b[j], ring_b[i]), tones[(i * 2 + 1) % 5])
+        tri((ring_b[i], ring_b[j], peak), ("metal_lt", "metal", "metal", "chrome")[i % 4])
+    b.box((4.0, 0.2, 0.2), (0, 0.12, -1.96), "metal_lt", 0.05, 1)
+    b.box((4.0, 0.05, 0.07), (0, 0.0, -1.96), "cyan_dk")
+    b.finish(sharp=8)
+
+
+def cryo_trim(new):
+    """Frosted six-sided rib with two glowing coolant pipes."""
+    b = new("Trim")
+    b.cyl(0.42, 4.0, (0, 0.05, 0), "metal_lt", sides=6)
+    for x in (-0.24, 0.24):
+        b.cyl(0.1, 4.0, (x, -0.4, 0), "cyan", sides=8)
+    for z in (-1.7, 0.3):
+        b.box((0.86, 0.3, 0.26), (0, -0.36, z), "metal_dk", 0.06, 1)
+    for x, z, h in ((-0.3, -1.9, 0.5), (0.05, -1.95, 0.7), (0.32, -1.9, 0.4), (-0.12, 0.12, 0.55), (0.26, 0.12, 0.36)):
+        b.cyl(0.02, h, (x, -0.45, z - h / 2 + 0.1), "chrome", r2=0.12, sides=5)
+    b.finish(sharp=25)
+
+
+def ice_shard(new):
+    b = new("Shard")
+    b.prism([(-0.2, -0.16), (0.24, -0.1), (0.08, 0.26)], -0.05, 0.05, "eye", bevel=0.02)
+    b.box((0.12, 0.13, 0.08), (0.02, 0, 0), "chrome", 0.02, 1)
+    b.finish(sharp=20)
+
+
 def bolt(new):
     b = new("Bolt")  # 1 m tall zigzag
     b.prism([(0.02, 0.5), (0.2, 0.5), (0.07, 0.14), (0.22, 0.14), (-0.13, -0.5), (-0.02, -0.04), (-0.18, -0.04)],
@@ -760,11 +867,12 @@ def popcorn(new):
 FOLDERS = {"chrome_toaster": "skins", "retro_crt": "skins", "lucky_die": "skins",
            "treasure_chest": "skins", "popcorn": "fx", "bolt": "fx", "star": "fx",
            "deep_diver": "skins", "boombox": "skins", "gold_bullion": "skins", "toy_rocket": "skins",
-           "scaffold": "env", "cloud": "env", "spire": "env", "rock_panel": "env", "rock_trim": "env"}
+           "scaffold": "env", "cloud": "env", "spire": "env", "rock_panel": "env", "rock_trim": "env",
+           "cryo_panel": "env", "cryo_trim": "env", "ice_shard": "fx"}
 ASSETS = (player_box, bumper, fan, crate, ledge, coin, crate_chunk, aim_arrow, wall_panel, wall_trim,
           chrome_toaster, retro_crt, lucky_die, treasure_chest, popcorn,
           deep_diver, boombox, gold_bullion, toy_rocket, bumper_abyss, scaffold, cloud, spire, rock_panel,
-          rock_trim, bolt, star)
+          rock_trim, bolt, star, crate_power, ice_ramp, vent, rail, cryo_panel, cryo_trim, ice_shard)
 
 
 def main():

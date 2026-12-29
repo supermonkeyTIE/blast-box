@@ -1,10 +1,11 @@
 class_name DebrisField
 extends Node3D
-## Crate splinters in a single MultiMesh with a tiny ballistic simulation.
+## Crate splinters or ice shards in a single MultiMesh with a tiny ballistic simulation.
 
 const CAPACITY: int = 72
 const LIFETIME: float = 0.95
-const CHUNK: PackedScene = preload("res://assets/models/crate_chunk.glb")
+
+@export var piece: PackedScene = preload("res://assets/models/crate_chunk.glb")
 
 var gravity: float = 22.0
 
@@ -22,7 +23,7 @@ func _ready() -> void:
 	_axis.resize(CAPACITY)
 	_age.resize(CAPACITY)
 	_age.fill(LIFETIME * 2.0)
-	_view = MeshLib.make_multimesh(MeshLib.first_mesh(CHUNK), CAPACITY)
+	_view = MeshLib.make_multimesh(MeshLib.first_mesh(piece), CAPACITY)
 	_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_view)
 

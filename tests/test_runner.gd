@@ -2,8 +2,8 @@ extends Node
 ## Headless suite:
 ##   godot --headless --path . --fixed-fps 60 res://tests/test_runner.tscn
 ## Exit code is the number of failed checks. Shards (see run_tests.sh) pass, after "--":
-##   --only=_test_a,_test_b   --layouts=0,1   --seeds=100,101   --shard=name
-##   --map=cryo (also for layouts: test them with that map's physics)   --maxed (all upgrades bought)
+##   --only=_test_a,_test_b   --part=0/3 (every third layout)   --seeds=100,101   --shard=name
+##   --map=cryo (layout tests cover what that map can spawn, with its physics)   --maxed (all upgrades bought)
 
 const MAIN: PackedScene = preload("res://scenes/main.tscn")
 const ALL_SEEDS: int = 8
@@ -13,7 +13,8 @@ var checks: int = 0
 var game: Game
 var save_path: String = "user://test_blast_box.cfg"
 var only: PackedStringArray = PackedStringArray()
-var layouts: Array[int] = []
+var part: int = 0
+var parts: int = 1
 var seeds: Array[int] = []
 var map_id: StringName = &"foundry"
 var maxed: bool = false
@@ -24,16 +25,15 @@ func _ready() -> void:
 
 
 func _parse_args() -> void:
-	for index: int in ChunkLibrary.CHUNKS.size():
-		layouts.append(index)
 	for i: int in ALL_SEEDS:
 		seeds.append(100 + i)
 	for arg: String in OS.get_cmdline_user_args():
 		var value: String = arg.get_slice("=", 1)
 		if arg.begins_with("--only="):
 			only = value.split(",")
-		elif arg.begins_with("--layouts="):
-			layouts.assign(Array(value.split(",")).map(func(s: String) -> int: return int(s)))
+		elif arg.begins_with("--part="):
+			part = int(value.get_slice("/", 0))
+			parts = int(value.get_slice("/", 1))
 		elif arg.begins_with("--seeds="):
 			seeds.assign(Array(value.split(",")).map(func(s: String) -> int: return int(s)))
 		elif arg.begins_with("--map="):
@@ -52,7 +52,8 @@ func _run() -> void:
 		_test_sdk_guard, _test_skins_and_audio, _test_save_data, _test_menu_to_game_over_flow, _test_revive,
 		_test_upgrades_apply, _test_maps_differ, _test_shop_catalog, _test_map_pages, _test_trails, _test_skyway_wind,
 		_test_abyss_water, _test_start_grace, _test_tutorial_flow, _test_tutorial_saving, _test_tutorial_layout,
-		_test_shop_focus_labels, _test_all_layouts_climbable, _test_climb,
+		_test_shop_focus_labels, _test_powerups, _test_powered_share, _test_chunk_pacing, _test_shaft_shapes,
+		_test_wall_slides, _test_cryo_mechanics, _test_shifting_bumper, _test_all_layouts_climbable, _test_climb,
 	]:
 		if not only.is_empty() and not only.has(test.get_method()):
 			continue
@@ -593,7 +594,7 @@ func _test_skyway_wind() -> void:
 	await _ticks(30)
 	var drift: float = game.player.linear_velocity.x
 	_check(signf(drift) == game.wind.side and absf(drift) > 1.0 and absf(drift) < 3.0, "gust pushes gently: %f" % drift)
-	_check(game.walls._scaffolds.visible and not game.walls._panels.visible and game.backdrop._sky.visible, "open air: scaffolding, no walls")
+	_check(game.walls._scaffolds.visible and not game.walls._sides.visible and game.backdrop._sky.visible, "open air: scaffolding, no walls")
 
 
 func _test_abyss_water() -> void:
@@ -734,34 +735,341 @@ func _test_shop_focus_labels() -> void:
 	_check(is_equal_approx(game.time_fx.max_budget, 4.6), "the last level applies")
 
 
+## Registers a hand-placed obstacle with the spawner, in a chunk that never scrolls away.
+func _adopt(node: Obstacle, kind: int) -> void:
+	var chunk: ChunkSpawner.Chunk = game.spawner.chunks[0]
+	chunk.top = 1.0e6
+	chunk.nodes.append(node)
+	chunk.kinds.append(kind)
+
+
+## Breaks a powered crate that is certain to hold `kind`.
+func _take_powerup(kind: Powerups.Kind, at: Vector3) -> void:
+	var crate: Crate = _isolate(ChunkLibrary.Kind.CRATE, at) as Crate
+	crate.set_powered(true)
+	_drop_player(at + Vector3.DOWN * 3.0, Vector3(0.0, 14.0, 0.0))
+	game.state = Game.State.PLAYING
+	game.lava.surface_y = at.y - 30.0
+	game._safe = 0.0
+	game.powerups.reset()
+	game.powerups._bag.assign([kind])
+	for i: int in 40:
+		await _ticks(1)
+		if not crate.active:
+			break
+	await _ticks(2)
+
+
+func _test_powerups() -> void:
+	var rows: Dictionary[Powerups.Kind, PanelContainer] = game.hud.power._rows
+	await _take_powerup(Powerups.Kind.ROCKET, Vector3(0.0, 200.0, 0.0))
+	_check(game.state == Game.State.THRUST and game.hud.power._banner.text == "ROCKET BOOST!", "rocket takes off and is announced")
+	var from: float = game.player.position.y
+	var extras: Array[Obstacle] = []
+	for kind: int in [ChunkLibrary.Kind.CRATE, ChunkLibrary.Kind.FAN]:
+		var node: Obstacle = ChunkSpawner.SCENES[kind].instantiate() as Obstacle
+		game.spawner.add_child(node)
+		node.activate(Vector3(0.0, from + 9.0 + extras.size() * 5.0, 0.0))
+		_adopt(node, kind)
+		extras.append(node)
+	await _ticks(75)
+	_check(game.state == Game.State.PLAYING, "control returns after the flight")
+	_check(game.player.position.y > from + 23.0, "rocket climbs 25 m: %f" % (game.player.position.y - from))
+	_check(not extras[0].active, "rocket smashes crates on the way")
+	_check(game.player.shells == game.player.max_shells and absf(game.player.position.z) < 0.01, "lands loaded, back on the play plane")
+
+	await _take_powerup(Powerups.Kind.SHIELD, Vector3(0.0, 300.0, 0.0))
+	await get_tree().process_frame
+	_check(game.powerups.shielded and game.power_fx._shield.visible and rows[Powerups.Kind.SHIELD].visible, "shield is up and shown")
+	_isolate(ChunkLibrary.Kind.FAN, Vector3(0.0, 400.0, 0.0))
+	_drop_player(Vector3(0.0, 402.0, 0.0), Vector3(0.0, -5.0, 0.0))
+	var fastest: float = 0.0
+	for i: int in 20:
+		await _ticks(1)
+		fastest = maxf(fastest, game.player.linear_velocity.y)
+	_check(not game.powerups.shielded and fastest < 1.0, "shield absorbs a fan: %f" % fastest)
+	await _take_powerup(Powerups.Kind.SHIELD, Vector3(0.0, 300.0, 0.0))
+	_drop_player(Vector3(0.0, 250.0, 0.0), Vector3(0.0, -5.0, 0.0))
+	game.lava.surface_y = 249.8
+	await _ticks(2)
+	_check(game.state == Game.State.THRUST and not game.powerups.shielded, "shield saves the box from the slag")
+	await _ticks(45)
+	_check(game.state == Game.State.PLAYING and game.player.position.y > 249.8 + 11.0, "bounced 12 m clear: %f" % (game.player.position.y - 249.8))
+	game.lava.surface_y = game.player.position.y + 1.0
+	await _ticks(2)
+	_check(game.state == Game.State.OFFER, "one hit only")
+	game.start_run()
+
+	await _take_powerup(Powerups.Kind.FRENZY, Vector3(0.0, 300.0, 0.0))
+	_isolate(ChunkLibrary.Kind.CRATE, Vector3(0.0, 9000.0, 0.0))
+	for i: int in 10:
+		_check(game.player.shells == game.player.max_shells, "frenzy shot %d is free" % i)
+		game.fire(Vector3.DOWN)
+		await _ticks(3)
+	await get_tree().process_frame
+	_check(rows[Powerups.Kind.FRENZY].visible and game.hud.power._bars[Powerups.Kind.FRENZY].size.x < PowerHud.BAR_WIDTH, "timer bar runs down")
+	for i: int in 36:
+		_drop_player(Vector3(0.0, 300.0, 0.0))
+		await _ticks(10)
+	_check(not game.powerups.is_on(Powerups.Kind.FRENZY), "frenzy ends after 6 s")
+	game.fire(Vector3.DOWN)
+	_check(game.player.shells == game.player.max_shells - 1, "shells cost again")
+
+	var magnet: float = game.coins.magnet_radius
+	await _take_powerup(Powerups.Kind.SURGE, Vector3(0.0, 300.0, 0.0))
+	_isolate(ChunkLibrary.Kind.CRATE, Vector3(0.0, 9000.0, 0.0))
+	_drop_player(Vector3(0.0, 300.0, 0.0))
+	game.run_coins = 0
+	game.coins.spawn(Vector3(magnet * 1.5, 299.0, 0.0))
+	await _ticks(25)
+	_check(game.run_coins == 2, "surge doubles coins and reaches further: %d" % game.run_coins)
+	for i: int in 48:
+		_drop_player(Vector3(0.0, 300.0, 0.0))
+		await _ticks(10)
+	_check(not game.powerups.is_on(Powerups.Kind.SURGE) and is_equal_approx(game.coins.magnet_radius, magnet), "surge ends after 8 s")
+	game.powerups.reset()
+	var seen: Dictionary[Powerups.Kind, bool] = {}
+	for i: int in 4:
+		seen[game.powerups.draw(false)] = true
+	_check(seen.size() == 4, "four crates in a row give all four powerups")
+	game.powerups.grant(Powerups.Kind.FRENZY)
+	game.start_run()
+	_check(not game.powerups.is_on(Powerups.Kind.FRENZY) and not game.player.free_shells, "a new run starts without powerups")
+
+
+## Streams `metres` of shaft without playing it and returns every chunk as [id, bottom, setpiece].
+func _stream(metres: float, inspect: Callable = Callable()) -> Array[Array]:
+	var log: Array[Array] = []
+	var last: float = -1.0
+	var y: float = 0.0
+	while y < metres:
+		game.spawner.update(y, y - 25.0)
+		game.coins.clear()
+		for chunk: ChunkSpawner.Chunk in game.spawner.chunks:
+			if chunk.bottom > last:
+				last = chunk.bottom
+				log.append([chunk.id, chunk.bottom, chunk.setpiece])
+				if inspect.is_valid():
+					inspect.call(chunk)
+		y += 4.0
+	return log
+
+
+func _test_powered_share() -> void:
+	var counts: Array[int] = [0, 0]
+	game.spawner.rng.seed = 5
+	_stream(4000.0, func(chunk: ChunkSpawner.Chunk) -> void:
+		for node: Obstacle in chunk.nodes:
+			if node is Crate:
+				counts[0] += 1
+				counts[1] += int((node as Crate).powered)
+		if chunk.id == &"crate_vault":
+			_check(chunk.nodes.any(func(n: Obstacle) -> bool: return n is Crate and (n as Crate).powered), "every vault holds a powerup crate"))
+	var share: float = float(counts[1]) / counts[0]
+	_check(share > 0.2 and share < 0.34, "about one crate in four is powered: %.2f of %d" % [share, counts[0]])
+
+
+func _test_chunk_pacing() -> void:
+	for map: MapDef in Catalog.MAPS:
+		_select_map(map.id)
+		var pooled: int = game.spawner.nodes_created()
+		var used: Dictionary[StringName, bool] = {}
+		for run: int in 3:
+			game.start_run()
+			game.spawner.clear()
+			game.spawner.rng.seed = 40 + run
+			var log: Array[Array] = _stream(1600.0)
+			var last_setpiece: float = 0.0
+			var widest: float = 0.0
+			var repeats: int = 0
+			for i: int in log.size():
+				used[log[i][0]] = true
+				for back: int in range(1, ChunkSpawner.MEMORY + 1):
+					if i >= back and log[i][0] == log[i - back][0]:
+						repeats += 1
+				if log[i][2]:
+					widest = maxf(widest, log[i][1] - last_setpiece)
+					last_setpiece = log[i][1]
+			_check(repeats == 0, "%s: no layout returns within %d chunks" % [map.id, ChunkSpawner.MEMORY])
+			_check(widest <= 100.0 and widest > 0.0, "%s: a setpiece at least every 100 m: %.0f" % [map.id, widest])
+		var missing: Array[StringName] = []
+		for layout: Dictionary in ChunkLibrary.CHUNKS:
+			if ChunkLibrary.can_use(layout, map) and not used.has(layout["id"]):
+				missing.append(layout["id"])
+		_check(missing.is_empty(), "%s uses all its layouts, missing %s" % [map.id, missing])
+		_check(game.spawner.nodes_created() == pooled, "%s: pools never grow" % map.id)
+
+
+## Walls must be continuous and never flatter than 45 degrees, on every map.
+func _test_shaft_shapes() -> void:
+	var path: ShaftPath = game.spawner.path
+	for map: MapDef in Catalog.MAPS:
+		_select_map(map.id)
+		for layout: Dictionary in ChunkLibrary.CHUNKS:
+			if not ChunkLibrary.can_use(layout, map):
+				continue
+			for mirrored: bool in [false, true]:
+				game.spawner.clear()
+				game.spawner._next_y = 12.0
+				game.spawner._spawn(layout, mirrored)
+				var steepest: float = 0.0
+				var narrow: float = 99.0
+				for i: int in range(1, path.ys.size()):
+					var rise: float = path.ys[i] - path.ys[i - 1]
+					steepest = maxf(steepest, maxf(absf(path.lefts[i] - path.lefts[i - 1]), absf(path.rights[i] - path.rights[i - 1])) / rise)
+					narrow = minf(narrow, path.rights[i] - path.lefts[i])
+				_check(steepest <= 1.001, "%s %s has no flat ceilings: %f" % [map.id, layout["id"], steepest])
+				_check(narrow >= 7.5, "%s %s stays wide enough: %f" % [map.id, layout["id"], narrow])
+				var chunk: ChunkSpawner.Chunk = game.spawner.chunks[-1]
+				_check(path.span(chunk.bottom).is_equal_approx(Vector2(-6.0, 6.0)) and path.span(chunk.top).is_equal_approx(Vector2(-6.0, 6.0)), "%s joins any neighbour" % layout["id"])
+				for node: Obstacle in chunk.nodes:
+					var span: Vector2 = path.span(node.position.y)
+					var reach: float = 0.5 if node is Crate or node is IcePane else 1.0
+					_check(node.position.x > span.x + reach and node.position.x < span.y - reach, "%s %s keeps its obstacles inside" % [map.id, layout["id"]])
+	var narrow_share: float = float(ChunkLibrary.NARROW[0][2]) / ShaftPath.HALF
+	var wide_share: float = float(ChunkLibrary.WIDE[0][2]) / ShaftPath.HALF
+	_check(narrow_share > 0.64 and narrow_share < 0.71 and is_equal_approx(wide_share, 1.4), "chokepoint and chamber widths: %.2f, %.2f" % [narrow_share, wide_share])
+
+
+## Rubs the box along every shaped wall, upwards and downwards: it may slow down but never stick.
+func _test_wall_slides() -> void:
+	for layout: Dictionary in ChunkLibrary.CHUNKS:
+		if not layout.has("shape"):
+			continue
+		game.start_run()
+		game.spawner.clear()
+		game.spawner._next_y = 12.0
+		game.spawner._spawn(layout, false)
+		var chunk: ChunkSpawner.Chunk = game.spawner.chunks[-1]
+		for node: Obstacle in chunk.nodes:
+			node.deactivate()
+		game.spawner._next_y = 1.0e6
+		game.walls.sync_colliders()
+		game.state = Game.State.PLAYING
+		for side: float in [-1.0, 1.0]:
+			_drop_player(Vector3(side * 5.0, 9.0, 0.0), Vector3(side * 3.0, 20.0, 0.0))
+			var best: float = 9.0
+			var stuck: int = 0
+			var outside: float = -INF
+			for i: int in 160:
+				# A steady upward drive, like a rider who keeps blasting.
+				if i < 90:
+					game.player.linear_velocity.y = maxf(game.player.linear_velocity.y, 10.0)
+					game.player.linear_velocity.x += side * 0.3
+				var before: Vector3 = game.player.position
+				await _ticks(1)
+				var at: Vector3 = game.player.position
+				best = maxf(best, at.y)
+				stuck = stuck + 1 if at.distance_to(before) < 0.01 and at.y > 10.0 else 0
+				var span: Vector2 = game.spawner.path.span(at.y)
+				outside = maxf(outside, maxf(span.x - at.x, at.x - span.y))
+			_check(best > 9.0 + 11.0, "%s side %d lets the box slide up: %f" % [layout["id"], side, best])
+			_check(stuck < 12, "%s side %d never holds the box" % [layout["id"], side])
+			_check(outside < -0.3, "%s side %d keeps the box inside: %f" % [layout["id"], side, outside])
+
+
+func _test_cryo_mechanics() -> void:
+	_select_map(&"cryo")
+	_check(game.map.theme == MapDef.Setting.CRYO and game.backdrop._motes.visible, "cryo has its own look")
+	var ramp: Obstacle = _isolate(ChunkLibrary.Kind.RAMP, Vector3(0.0, 300.0, 0.0), deg_to_rad(40.0))
+	_drop_player(Vector3(0.0, 303.0, 0.0))
+	game.player.shells = 0
+	await _ticks(70)
+	_check(game.player.position.x < -1.2 and game.player.position.y < 299.0, "ramp slides the box off its low side: %s" % game.player.position)
+	_check(game.player.shells == 0, "ice gives no shells")
+	ramp.deactivate()
+
+	var pane: IcePane = _isolate(ChunkLibrary.Kind.PANE, Vector3(0.0, 300.0, 0.0)) as IcePane
+	pane.set_length(4.0)
+	_adopt(pane, ChunkLibrary.Kind.PANE)
+	_drop_player(Vector3(0.0, 301.0, 0.0))
+	await _ticks(60)
+	_check(pane.active and game.player.position.y > 300.0, "a pane carries a slow box")
+	_drop_player(Vector3(0.0, 304.0, 0.0), Vector3(0.0, -12.0, 0.0))
+	await _ticks(25)
+	_check(not pane.active and game.player.position.y < 299.0, "a fast hit shatters it")
+	pane.activate(Vector3(0.0, 300.0, 0.0))
+	_drop_player(Vector3(1.2, 301.6, 0.0))
+	game.state = Game.State.PLAYING
+	game.fire(Vector3.DOWN)
+	_check(not pane.active, "a blast shatters it")
+
+	var vent: Vent = _isolate(ChunkLibrary.Kind.VENT, Vector3(0.0, 300.0, 0.0)) as Vent
+	_adopt(vent, ChunkLibrary.Kind.VENT)
+	vent.set_column(9.0, 0.0)
+	game.state = Game.State.PLAYING
+	_drop_player(Vector3(0.4, 305.0, 0.0))
+	game.lava.surface_y = 200.0
+	await _ticks(20)
+	_check(game.player.linear_velocity.y < -5.0, "a calm vent does nothing")
+	vent.set_column(9.0, Vent.CALM_TIME + 0.4)
+	for i: int in 12:
+		await get_tree().process_frame
+	_check(vent._shown > 0.2 and not vent.is_blowing(), "streaks warn first")
+	vent.set_column(9.0, Vent.PERIOD - Vent.BLOW_TIME)
+	_drop_player(Vector3(0.4, 303.0, 0.0), Vector3(0.0, -4.0, 0.0))
+	var jolt: float = 0.0
+	var speed: float = -4.0
+	for i: int in 50:
+		await _ticks(1)
+		jolt = maxf(jolt, absf(game.player.linear_velocity.y - speed))
+		speed = game.player.linear_velocity.y
+	_check(game.player.position.y > 306.0 and jolt < 1.5, "the updraft lifts smoothly: %f m, %f" % [game.player.position.y - 303.0, jolt])
+
+
+func _test_shifting_bumper() -> void:
+	var bumper: Bumper = _isolate(ChunkLibrary.Kind.BUMPER, Vector3(0.0, 300.0, 0.0)) as Bumper
+	bumper.set_travel(2.6)
+	var predicted: float = bumper.x_at(0.5)
+	await _ticks(30)
+	_check(absf(bumper.position.x - predicted) < 0.15 and absf(predicted) > 1.0, "shifts where it is predicted to: %f vs %f" % [bumper.position.x, predicted])
+	_drop_player(Vector3(bumper.x_at(0.4), 302.2, 0.0))
+	game.player.shells = 0
+	var fastest: float = 0.0
+	for i: int in 40:
+		await _ticks(1)
+		fastest = maxf(fastest, game.player.linear_velocity.y)
+	_check(fastest > 14.0 and game.player.shells > 0, "still launches and refills: %f" % fastest)
+	bumper.activate(Vector3(1.0, 300.0, 0.0))
+	bumper.set_travel(0.0)
+	await _ticks(10)
+	_check(is_equal_approx(bumper.position.x, 1.0) and not bumper._rail.visible, "back to a fixed bumper after reuse")
+
+
 ## Stacks each layout (both mirrors) on itself. One success in five seeded tries proves the
 ## geometry is beatable; the autopilot is not a perfect player.
 func _test_all_layouts_climbable() -> void:
-	for index: int in layouts:
-		var home: StringName = ChunkLibrary.CHUNKS[index].get("map", map_id)
+	var usable: Array[Dictionary] = []
+	for layout: Dictionary in ChunkLibrary.CHUNKS:
+		if ChunkLibrary.can_use(layout, Catalog.find(Catalog.KIND_MAP, map_id) as MapDef):
+			usable.append(layout)
+	for index: int in range(part, usable.size(), parts):
+		var layout: Dictionary = usable[index]
 		for mirrored: bool in [false, true]:
 			var results: Array[int] = []
 			for attempt: int in 5:
-				results.append(await _climb_layout(index, home, mirrored, attempt))
+				results.append(await _climb_layout(layout, mirrored, attempt))
 				if results[-1] > 42:
 					break
-			_check(results[-1] > 42, "%s layout %d mirrored=%s climbable, got %s m" % [home, index, mirrored, results])
-			print("  %s layout %d mirrored=%s: %s" % [home, index, mirrored, results])
+			_check(results[-1] > 42, "%s %s mirrored=%s climbable, got %s m" % [map_id, layout["id"], mirrored, results])
+			print("  %s %s mirrored=%s: %s" % [map_id, layout["id"], mirrored, results])
 
 
-func _climb_layout(index: int, home: StringName, mirrored: bool, attempt: int) -> int:
-	if game.map.id != home:
-		_select_map(home)
+func _climb_layout(layout: Dictionary, mirrored: bool, attempt: int) -> int:
+	if game.map.id != map_id:
+		_select_map(map_id)
 	game.wind.rng.seed = 500 + attempt
 	game.start_run()
 	while game.spawner.chunks.size() > 1:
-		var extra: ChunkSpawner.Chunk = game.spawner.chunks.pop_back()
-		for i: int in extra.nodes.size():
-			game.spawner._pools[extra.kinds[i]].release(extra.nodes[i])
+		game.spawner.drop_newest()
 	game.spawner.rng.seed = 500 + attempt
-	game.spawner._next_y = ChunkLibrary.HEIGHT * game.map.gap_scale
 	for i: int in 4:
-		game.spawner._spawn(ChunkLibrary.CHUNKS[index], mirrored)
+		game.spawner._spawn(layout, mirrored)
+	# Powerups would prove nothing about the layout itself.
+	for chunk: ChunkSpawner.Chunk in game.spawner.chunks:
+		for node: Obstacle in chunk.nodes:
+			if node is Crate:
+				(node as Crate).set_powered(false)
 	var pilot: Autopilot = Autopilot.new()
 	pilot.bias = attempt * 1.3
 	for i: int in 60 * 40:
@@ -785,6 +1093,7 @@ func _test_climb() -> void:
 	for run: int in seeds:
 		game.spawner.rng.seed = run
 		game.wind.rng.seed = run
+		game.powerups.rng.seed = run
 		game.start_run()
 		var pilot: Autopilot = Autopilot.new()
 		for i: int in 60 * 90:

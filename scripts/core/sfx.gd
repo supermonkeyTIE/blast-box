@@ -34,10 +34,19 @@ const CLIPS: Dictionary[StringName, AudioStream] = {
 	&"record": preload("res://assets/audio/record.wav"),
 	&"sizzle": preload("res://assets/audio/sizzle.wav"),
 	&"thruster": preload("res://assets/audio/thruster.wav"),
+	&"pw_rocket": preload("res://assets/audio/pw_rocket.wav"),
+	&"pw_shield": preload("res://assets/audio/pw_shield.wav"),
+	&"pw_frenzy": preload("res://assets/audio/pw_frenzy.wav"),
+	&"pw_surge": preload("res://assets/audio/pw_surge.wav"),
+	&"pw_end": preload("res://assets/audio/pw_end.wav"),
+	&"shield_pop": preload("res://assets/audio/shield_pop.wav"),
+	&"ice_smash": preload("res://assets/audio/ice_smash.wav"),
+	&"updraft": preload("res://assets/audio/updraft.wav"),
 }
 
 ## Interface sounds keep their pitch on every map.
-const INTERFACE: Array[StringName] = [&"click", &"denied", &"purchase", &"record"]
+const INTERFACE: Array[StringName] = [&"click", &"denied", &"purchase", &"record",
+		&"pw_rocket", &"pw_shield", &"pw_frenzy", &"pw_surge", &"pw_end"]
 const AMBIENCE_DB: float = -17.0
 
 var played: int = 0

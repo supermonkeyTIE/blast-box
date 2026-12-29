@@ -2,7 +2,7 @@ class_name MapDef
 extends Resource
 ## One selectable shaft: palette, hazard look, tuning and unlock rules.
 
-enum Setting { SHAFT, SKY, TRENCH }
+enum Setting { SHAFT, SKY, TRENCH, CRYO }
 
 @export var id: StringName = &"foundry"
 @export var display_name: String = ""
@@ -36,6 +36,8 @@ enum Setting { SHAFT, SKY, TRENCH }
 @export var coins_per_crate: int = 3
 ## Above 1, harder layouts appear at proportionally lower heights.
 @export var intensity: float = 1.0
+## Off for maps whose own architecture replaces the plain straight layouts.
+@export var plain_layouts: bool = true
 
 @export_group("Physics twist")
 @export var gravity: float = 22.0

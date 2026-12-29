@@ -32,6 +32,9 @@
 [ext_resource type="Script" path="res://scripts/fx/flight_trail.gd" id="30"]
 
 [ext_resource type="Script" path="res://scripts/fx/shader_warmup.gd" id="31"]
+[ext_resource type="Script" path="res://scripts/core/powerups.gd" id="33"]
+[ext_resource type="Script" path="res://scripts/fx/power_fx.gd" id="34"]
+[ext_resource type="PackedScene" path="res://assets/models/fx/ice_shard.glb" id="35"]
 
 [sub_resource type="Environment" id="env"]
 background_mode = 1
@@ -43,9 +46,6 @@ ambient_light_energy = 0.45
 [sub_resource type="PhysicsMaterial" id="wall"]
 friction = 0.1
 bounce = 0.35
-
-[sub_resource type="BoxShape3D" id="wall_box"]
-size = Vector3(4, 200, 8)
 
 [sub_resource type="SphereMesh" id="pip"]
 radius = 0.13
@@ -81,6 +81,12 @@ script = ExtResource("13")
 [node name="Tutorial" type="Node" parent="."]
 script = ExtResource("32")
 
+[node name="Powerups" type="Node" parent="."]
+script = ExtResource("33")
+
+[node name="PowerFx" type="Node3D" parent="."]
+script = ExtResource("34")
+
 [node name="ShaftWalls" type="Node3D" parent="."]
 script = ExtResource("16")
 
@@ -88,14 +94,6 @@ script = ExtResource("16")
 top_level = true
 collision_mask = 0
 physics_material_override = SubResource("wall")
-
-[node name="Left" type="CollisionShape3D" parent="ShaftWalls/Colliders"]
-position = Vector3(-8, 0, 0)
-shape = SubResource("wall_box")
-
-[node name="Right" type="CollisionShape3D" parent="ShaftWalls/Colliders"]
-position = Vector3(8, 0, 0)
-shape = SubResource("wall_box")
 
 [node name="HeightMarkers" type="Node3D" parent="."]
 script = ExtResource("19")
@@ -186,6 +184,10 @@ script = ExtResource("30")
 
 [node name="DebrisField" type="Node3D" parent="."]
 script = ExtResource("21")
+
+[node name="IceShards" type="Node3D" parent="."]
+script = ExtResource("21")
+piece = ExtResource("35")
 
 [node name="Sfx" type="Node" parent="."]
 script = ExtResource("22")

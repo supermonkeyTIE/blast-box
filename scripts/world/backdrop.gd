@@ -6,6 +6,7 @@ extends Node3D
 const CLOUDS: int = 16
 const SPIRES: int = 9
 const BUBBLES: int = 34
+const MOTES: int = 44
 const CLOUD_SPAN: float = 66.0
 const BUBBLE_SPAN: float = 26.0
 ## Height at which the sunset has turned to night.
@@ -27,7 +28,9 @@ var _cloud_material: ShaderMaterial
 var _spires: MultiMeshInstance3D
 var _shafts: MeshInstance3D
 var _bubbles: MultiMeshInstance3D
+var _motes: MultiMeshInstance3D
 var _cloud_seeds: PackedVector3Array = PackedVector3Array()
+var _mote_seeds: PackedVector3Array = PackedVector3Array()
 var _bubble_seeds: PackedVector3Array = PackedVector3Array()
 
 
@@ -62,6 +65,19 @@ func _ready() -> void:
 	for i: int in BUBBLES:
 		_bubble_seeds.append(Vector3(rng.randf_range(-5.7, 5.7), rng.randf_range(0.0, BUBBLE_SPAN), rng.randf_range(-2.0, 1.3)))
 		_bubbles.multimesh.set_instance_color(i, Color(0.5, 0.95, 1.0))
+	_build_motes(rng)
+
+
+func _build_motes(rng: RandomNumberGenerator) -> void:
+	var frost: StandardMaterial3D = StandardMaterial3D.new()
+	frost.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	frost.vertex_color_use_as_albedo = true
+	var flake: BoxMesh = BoxMesh.new()
+	flake.size = Vector3(0.12, 0.12, 0.03)
+	_motes = _layer(flake, MOTES, frost, true)
+	for i: int in MOTES:
+		_mote_seeds.append(Vector3(rng.randf_range(-8.0, 8.0), rng.randf_range(0.0, BUBBLE_SPAN), rng.randf_range(-2.2, 1.2)))
+		_motes.multimesh.set_instance_color(i, Color(0.62, 0.93, 1.0).lerp(Color.WHITE, rng.randf()))
 
 
 func set_map(map: MapDef) -> void:
@@ -71,6 +87,7 @@ func set_map(map: MapDef) -> void:
 	_spires.visible = _sky.visible
 	_shafts.visible = _theme == MapDef.Setting.TRENCH
 	_bubbles.visible = _shafts.visible
+	_motes.visible = _theme == MapDef.Setting.CRYO
 
 
 func follow(view_y: float, flash: float, delta: float) -> void:
@@ -81,6 +98,8 @@ func follow(view_y: float, flash: float, delta: float) -> void:
 		MapDef.Setting.TRENCH:
 			_shafts.position.y = view_y
 			_rise_bubbles(view_y)
+		MapDef.Setting.CRYO:
+			_drift_frost(view_y)
 
 
 func _follow_sky(view_y: float, flash: float) -> void:
@@ -107,6 +126,16 @@ func _rise_bubbles(view_y: float) -> void:
 		var size: float = 0.1 + 0.2 * fposmod(i * 0.618, 1.0)
 		_bubbles.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(x, y, at.z)))
 	_bubbles.multimesh.visible_instance_count = BUBBLES
+
+
+func _drift_frost(view_y: float) -> void:
+	for i: int in MOTES:
+		var at: Vector3 = _mote_seeds[i]
+		var y: float = view_y + wrapf(at.y - _clock * (0.35 + 0.02 * i) - view_y, -BUBBLE_SPAN * 0.5, BUBBLE_SPAN * 0.5)
+		var x: float = at.x + sin(_clock * 0.6 + i * 1.7) * 0.7
+		var turn: Basis = Basis(Vector3(0.6, 0.8, 0.0), _clock * 1.3 + i).scaled(Vector3.ONE * (0.5 + 0.9 * fposmod(i * 0.618, 1.0)))
+		_motes.multimesh.set_instance_transform(i, Transform3D(turn, Vector3(x, y, at.z)))
+	_motes.multimesh.visible_instance_count = MOTES
 
 
 func _shader_material(shader: Shader) -> ShaderMaterial:

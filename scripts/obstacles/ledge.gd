@@ -22,3 +22,7 @@ func set_width(value: float) -> void:
 
 func clearance() -> float:
 	return width * 0.5
+
+
+func blocks_coin(offset: Vector3) -> bool:
+	return absf(offset.x) < clearance() + 0.4 and absf(offset.y) < 0.9

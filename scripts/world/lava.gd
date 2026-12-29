@@ -5,6 +5,8 @@ extends Node3D
 const START_Y: float = -9.0
 ## How far the bank reaches beyond the shaft on the open-air map.
 const OPEN_WIDTH: float = 6.0
+## Covers the widest chamber and bend; the walls hide whatever sticks out.
+const SHAFT_WIDTH: float = 1.9
 const PUFFS: int = 34
 const CLOUD: PackedScene = preload("res://assets/models/env/cloud.glb")
 const BOLT: PackedScene = preload("res://assets/models/fx/bolt.glb")
@@ -51,8 +53,9 @@ func _ready() -> void:
 func set_map(map: MapDef) -> void:
 	_map = map
 	var open_air: bool = map.theme == MapDef.Setting.SKY
-	_top.scale = Vector3(OPEN_WIDTH, 1.0, OPEN_WIDTH) if open_air else Vector3.ONE
-	_top.position.z = ShaftWalls.FRONT_Z - 2.0 * _top.scale.z
+	_top.scale = Vector3(OPEN_WIDTH, 1.0, OPEN_WIDTH) if open_air else Vector3(SHAFT_WIDTH, 1.0, 1.0)
+	_top.position.z = ShaftWalls.FRONT_Z - 2.0 * _top.scale.z - (0.0 if open_air else 0.3)
+	_front.position.z = _top.position.z + 2.0 * _top.scale.z
 	_front.scale.x = _top.scale.x
 	flash = 0.0
 	_bolt.visible = false
@@ -94,7 +97,7 @@ func _process(delta: float) -> void:
 
 ## Billows riding on the surface: a wide storm front, or a boiling plume inside the trench.
 func _layout_puffs(map: MapDef) -> void:
-	_puffs.visible = map.theme != MapDef.Setting.SHAFT
+	_puffs.visible = map.theme == MapDef.Setting.SKY or map.theme == MapDef.Setting.TRENCH
 	_puff_material.set_shader_parameter("top", map.hazard_hot)
 	_puff_material.set_shader_parameter("base", map.hazard_deep if map.theme == MapDef.Setting.TRENCH else map.hazard_mid)
 	_puff_material.set_shader_parameter("bob", 0.16 if map.theme == MapDef.Setting.TRENCH else 0.08)

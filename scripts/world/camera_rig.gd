@@ -5,12 +5,18 @@ extends Camera3D
 const BASE_DISTANCE: float = 19.0
 const LOOK_AHEAD: float = 3.0
 const FOLLOW_SPEED: float = 5.5
+const PAN_SPEED: float = 4.0
 const MAX_SHAKE: float = 0.55
 
 var view_y: float = LOOK_AHEAD
 
 const SHOWCASE_DISTANCE: float = 7.0
 
+## Sideways pan, used where the shaft bends or opens wider than the screen.
+var view_x: float = 0.0
+
+## Resting distance for the current screen shape.
+var _distance: float = BASE_DISTANCE
 var _showcase: bool = false
 var _focus: Vector2 = Vector2.ZERO
 var _trauma: float = 0.0
@@ -27,6 +33,7 @@ func _ready() -> void:
 func showcase(target_y: float, focus: Vector2) -> void:
 	_showcase = true
 	_focus = focus
+	view_x = 0.0
 	view_y = target_y
 	_fit()
 
@@ -35,6 +42,7 @@ func snap_to(player_y: float) -> void:
 	_showcase = false
 	_fit()
 	view_y = player_y + LOOK_AHEAD
+	view_x = 0.0
 	_trauma = 0.0
 
 
@@ -49,11 +57,26 @@ func follow(player_y: float, speed_y: float, delta: float) -> void:
 	view_y = clampf(view_y, player_y - 5.0, player_y + 6.0)
 
 
+## Keeps the shaft in frame: centred where it fits, sliding with the player where it does not.
+func pan(player_x: float, span: Vector2, delta: float) -> void:
+	var middle: float = (span.x + span.y) * 0.5
+	var spare: float = maxf((span.y - span.x) * 0.5 - ShaftPath.HALF, 0.0)
+	var target: float = clampf(player_x, middle - spare, middle + spare)
+	# Wide screens already show everything and only lean along.
+	var wide_screen: bool = _distance <= BASE_DISTANCE
+	if wide_screen:
+		target *= 0.5
+	# Narrow ones step back in a wide chamber until most of it shows.
+	var back: float = 1.0 if wide_screen else 1.0 + spare / ShaftPath.HALF * 0.75
+	position.z = lerpf(position.z, _distance * back, 1.0 - exp(-PAN_SPEED * 0.6 * delta))
+	view_x = lerpf(view_x, target, 1.0 - exp(-PAN_SPEED * delta))
+
+
 func _process(delta: float) -> void:
 	_clock += delta
 	_trauma = maxf(_trauma - delta * 2.2, 0.0)
 	var power: float = _trauma * _trauma * MAX_SHAKE
-	position.x = sin(_clock * 71.0) * power
+	position.x = view_x + sin(_clock * 71.0) * power
 	position.y = view_y + sin(_clock * 83.0 + 1.7) * power
 	rotation.z = sin(_clock * 59.0 + 0.6) * power * 0.05
 
@@ -69,4 +92,5 @@ func _fit() -> void:
 		return
 	h_offset = 0.0
 	v_offset = 0.0
-	position.z = maxf(BASE_DISTANCE, (ShaftWalls.HALF_WIDTH + 0.4) / half_tan + ShaftWalls.FRONT_Z)
+	_distance = maxf(BASE_DISTANCE, (ShaftWalls.HALF_WIDTH + 0.4) / half_tan + ShaftWalls.FRONT_Z)
+	position.z = _distance

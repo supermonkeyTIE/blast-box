@@ -41,7 +41,7 @@ func _score(game: Game, at: Vector3, velocity: Vector3, spare: int) -> float:
 	var apex_velocity: Vector3 = velocity
 	var origin: float = at.y
 	for i: int in 50:
-		velocity.y -= game.map.gravity * STEP
+		velocity.y += (game.spawner.lift(at, velocity.y, i * STEP) - game.map.gravity) * STEP
 		velocity.x += game.wind.push(i * STEP) * STEP
 		velocity *= 1.0 - game.map.drag * STEP
 		at += velocity * STEP
@@ -49,9 +49,11 @@ func _score(game: Game, at: Vector3, velocity: Vector3, spare: int) -> float:
 			apex = at.y
 			apex_at = at
 			apex_velocity = velocity
-		if absf(at.x) > ShaftWalls.HALF_WIDTH - 0.5:
-			at.x = signf(at.x) * (ShaftWalls.HALF_WIDTH - 0.5)
-			velocity.x *= -0.35
+		var span: Vector2 = game.spawner.path.span(at.y)
+		if at.x < span.x + 0.5 or at.x > span.y - 0.5:
+			var side: float = -1.0 if at.x < span.x + 0.5 else 1.0
+			at.x = span.x + 0.5 if side < 0.0 else span.y - 0.5
+			velocity = _rebound(velocity, game.spawner.path.normal(at.y, side), 0.35)
 		if at.y < game.lava.surface_y + 1.0:
 			break
 		if i < 3:
@@ -60,7 +62,15 @@ func _score(game: Game, at: Vector3, velocity: Vector3, spare: int) -> float:
 			for node: Obstacle in chunk.nodes:
 				if not node.active:
 					continue
-				var gap: Vector3 = (at - node.position).abs()
+				if node is Vent:
+					continue
+				if node is IceRamp or node is IcePane:
+					velocity = _hit_ice(node, at, velocity)
+					continue
+				var center: Vector3 = node.position
+				if node is Bumper:
+					center.x = (node as Bumper).x_at(i * STEP)
+				var gap: Vector3 = (at - center).abs()
 				if node is HazardFan and gap.length() < 1.9:
 					return origin - 6.0
 				if node is Ledge and gap.x < (node as Ledge).width * 0.5 + 0.4 and gap.y < 0.7:
@@ -79,3 +89,20 @@ func _score(game: Game, at: Vector3, velocity: Vector3, spare: int) -> float:
 			var next: Vector3 = apex_velocity * Player.CARRY + recoil * game.player.recoil_speed
 			best = maxf(best, _score(game, apex_at, next, 0) - 1.0)
 	return best
+
+
+## Slabs of ice deflect; a pane gives way to a fast hit.
+func _hit_ice(node: Obstacle, at: Vector3, velocity: Vector3) -> Vector3:
+	var local: Vector3 = (at - node.position).rotated(Vector3.BACK, -node.rotation.z)
+	var long: float = ((node as IcePane).length if node is IcePane else IceRamp.LENGTH) * 0.5
+	if absf(local.x) > long + 0.4 or absf(local.y) > 0.72:
+		return velocity
+	var normal: Vector3 = Vector3.UP.rotated(Vector3.BACK, node.rotation.z) * signf(local.y)
+	if node is IcePane and -velocity.dot(normal) > IcePane.BREAK_SPEED:
+		return velocity * 0.85
+	return _rebound(velocity, normal, 0.12)
+
+
+static func _rebound(velocity: Vector3, normal: Vector3, bounce: float) -> Vector3:
+	var into: float = velocity.dot(normal)
+	return velocity if into >= 0.0 else velocity - normal * into * (1.0 + bounce)

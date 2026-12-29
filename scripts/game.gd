@@ -2,7 +2,8 @@ class_name Game
 extends Node3D
 ## Top-level state machine. Wires the modules together; each module knows nothing of the others.
 
-## MENU: live showcase. READY: on the start ledge. OFFER: revive prompt. THRUST: revive flight.
+## MENU: live showcase. READY: on the start ledge. OFFER: revive prompt.
+## THRUST: scripted flight of a revive, rocket boost or shield bounce.
 enum State { MENU, READY, PLAYING, OFFER, THRUST, DEAD }
 
 const START: Vector3 = Vector3(0.0, 0.72, 0.0)
@@ -11,6 +12,17 @@ const SHOWCASE_AT: Vector3 = Vector3(0.0, 6.0, 0.0)
 const REVIVE_HEIGHT: float = 15.0
 const THRUST_TIME: float = 0.75
 const REVIVE_GRACE: float = 1.5
+const ROCKET_HEIGHT: float = 25.0
+const ROCKET_TIME: float = 1.1
+const SHIELD_HEIGHT: float = 12.0
+const SHIELD_TIME: float = 0.6
+## Seconds without fan hits after a flight or a spent shield.
+const SAFE_TIME: float = 0.8
+const FLIGHT_REACH: float = 1.7
+## How far flights swing towards the camera, so they pass in front of ledges.
+const FLIGHT_SWING: float = 2.0
+const SURGE_VALUE: int = 2
+const SURGE_MAGNET: float = 1.9
 ## The hazard sleeps until the first shot, then waits this long before it starts to rise.
 const START_GRACE: float = 3.0
 
@@ -23,6 +35,9 @@ var map: MapDef
 var _transitioning: bool = false
 var _revived: bool = false
 var _thrust: float = 0.0
+var _thrust_time: float = THRUST_TIME
+var _thrust_exit: float = 6.0
+var _safe: float = 0.0
 var _thrust_from: Vector3 = Vector3.ZERO
 var _thrust_to: Vector3 = Vector3.ZERO
 var _puff: float = 0.0
@@ -44,6 +59,9 @@ var _puff: float = 0.0
 @onready var trail: FlightTrail = $FlightTrail
 @onready var blasts: BlastPool = $BlastPool
 @onready var debris: DebrisField = $DebrisField
+@onready var ice_shards: DebrisField = $IceShards
+@onready var powerups: Powerups = $Powerups
+@onready var power_fx: PowerFx = $PowerFx
 @onready var warmup: ShaderWarmup = $CameraRig/ShaderWarmup
 @onready var hud: Hud = $Hud
 @onready var sdk: SdkGuard = $SdkGuard
@@ -60,6 +78,9 @@ var _puff: float = 0.0
 func _ready() -> void:
 	if save == null:
 		save = SaveData.new()
+	walls.path = spawner.path
+	indicator.path = spawner.path
+	markers.path = spawner.path
 	_connect_run()
 	_connect_screens()
 	sdk.ready_for_data.connect(_on_sdk_ready)
@@ -69,8 +90,10 @@ func _ready() -> void:
 	apply_loadout()
 	open_menu()
 	markers.warm_up(warmup)
+	power_fx.warm_up(warmup)
 	var behind_wall: Vector3 = Vector3(0.0, SHOWCASE_AT.y, ShaftWalls.BACK_Z - 3.0)
 	debris.burst(behind_wall, Vector3.ZERO, 1)
+	ice_shards.burst(behind_wall, Vector3.ZERO, 1)
 
 
 func is_running() -> bool:
@@ -82,7 +105,7 @@ func apply_loadout() -> void:
 	player.max_shells = roundi(save.upgrade_value(Catalog.AMMO))
 	player.recoil_speed = save.upgrade_value(Catalog.POWER)
 	time_fx.max_budget = save.upgrade_value(Catalog.FOCUS)
-	coins.magnet_radius = save.upgrade_value(Catalog.MAGNET)
+	_set_magnet(1.0)
 	indicator.layout_pips()
 	_show_cosmetics(save.equipped[Catalog.KIND_SKIN], save.equipped[Catalog.KIND_BLAST], save.equipped[Catalog.KIND_TRAIL])
 	_set_map(Catalog.find(Catalog.KIND_MAP, save.equipped[Catalog.KIND_MAP]) as MapDef)
@@ -114,8 +137,12 @@ func start_run() -> void:
 	run_coins = 0
 	_revived = false
 	time_fx.reset()
+	_safe = 0.0
+	powerups.reset()
+	power_fx.clear()
 	coins.clear()
 	debris.clear()
+	ice_shards.clear()
 	lava.reset()
 	wind.reset()
 	trail.clear()
@@ -127,6 +154,7 @@ func start_run() -> void:
 	camera.snap_to(START.y)
 	spawner.reset()
 	spawner.update(camera.view_y, lava.surface_y)
+	walls.sync_colliders()
 	hud.show_run(save.best_for(map.id))
 	state = State.READY
 	if not save.tutorial_completed:
@@ -164,11 +192,6 @@ func accept_revive() -> void:
 		return
 	revive.close()
 	_revived = true
-	var target_y: float = lava.surface_y + REVIVE_HEIGHT
-	spawner.update(target_y, lava.surface_y)
-	_thrust_from = Vector3(player.global_position.x, lava.surface_y, 0.0)
-	_thrust_to = Vector3(spawner.clear_x(_thrust_from.x, target_y), target_y, 0.0)
-	_thrust = 0.0
 	player.visible = true
 	visual.reset()
 	hud.show_run(save.best_for(map.id))
@@ -176,6 +199,22 @@ func accept_revive() -> void:
 	hud.set_coins(run_coins)
 	sfx.play(&"thruster")
 	sdk.gameplay_start()
+	_fly(Vector3(player.global_position.x, lava.surface_y, 0.0), lava.surface_y + REVIVE_HEIGHT, THRUST_TIME, 6.0)
+	lava.hold = REVIVE_GRACE
+
+
+## Starts a scripted flight that ignores hazards and breaks whatever is in the way.
+func _fly(from: Vector3, to_y: float, seconds: float, exit_speed: float) -> void:
+	spawner.update(to_y, lava.surface_y)
+	_thrust_from = from
+	_thrust_to = Vector3(spawner.clear_x(from.x, to_y), to_y, 0.0)
+	_thrust = 0.0
+	_thrust_time = seconds
+	_thrust_exit = exit_speed
+	_puff = 0.0
+	aim.cancel()
+	aim.enabled = false
+	player.hover()
 	state = State.THRUST
 
 
@@ -199,6 +238,10 @@ func _connect_run() -> void:
 	player.refilled.connect(_on_refilled)
 	spawner.crate_smashed.connect(_on_crate_smashed)
 	spawner.fan_hit.connect(_on_fan_hit)
+	spawner.pane_shattered.connect(_on_pane_shattered)
+	spawner.vent_blew.connect(_on_vent_blew)
+	powerups.granted.connect(_on_powerup_granted)
+	powerups.expired.connect(_on_powerup_expired)
 	coins.collected.connect(_on_coin_collected)
 	wind.warned.connect(func() -> void: sfx.play(&"gust", 1.0, -5.0))
 	lava.thunder.connect(func() -> void: sfx.play(&"thunder", 1.0, -10.0 if is_running() else -18.0))
@@ -248,9 +291,12 @@ func _enter_showcase() -> void:
 	aim.enabled = false
 	aim.cancel()
 	time_fx.reset()
+	powerups.reset()
+	power_fx.clear()
 	spawner.clear()
 	coins.clear()
 	debris.clear()
+	ice_shards.clear()
 	player.die()
 	lava.reset()
 	lava.surface_y = SHOWCASE_AT.y - 3.2
@@ -277,6 +323,8 @@ func _frame_showcase() -> void:
 
 
 func _set_map(value: MapDef) -> void:
+	if value.theme == MapDef.Setting.CRYO and value != map:
+		spawner.warm_up(warmup)
 	if value.theme == MapDef.Setting.SKY and value != map:
 		wind.warm_up(warmup)
 		lava.warm_up(warmup)
@@ -290,6 +338,7 @@ func _set_map(value: MapDef) -> void:
 	player.gravity_scale = map.gravity / float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 	player.linear_damp = map.drag
 	debris.gravity = map.gravity
+	ice_shards.gravity = map.gravity
 	lava.set_map(map)
 	revive.hazard_name = map.hazard_name
 	Ledge.SURFACE.set_friction(map.ledge_friction)
@@ -315,27 +364,38 @@ func _physics_process(delta: float) -> void:
 func _step_run(delta: float) -> void:
 	var at: Vector3 = player.global_position
 	lava.advance(delta, at.y)
+	powerups.step(delta)
+	_safe = maxf(_safe - delta, 0.0)
 	if state == State.PLAYING:
 		wind.step(delta)
 		if not player.grounded:
-			player.apply_central_force(Vector3.RIGHT * wind.push() * player.mass)
+			var lift: float = spawner.lift(at, player.linear_velocity.y)
+			player.apply_central_force(Vector3(wind.push(), lift, 0.0) * player.mass)
 	_step_world(delta, at)
 	if at.y - Player.HALF_SIZE < lava.surface_y:
-		_melt()
+		if powerups.use_shield():
+			_pop_shield()
+			_fly(Vector3(at.x, lava.surface_y, 0.0), lava.surface_y + SHIELD_HEIGHT, SHIELD_TIME, 5.0)
+		else:
+			_melt()
 
 
 func _step_world(delta: float, at: Vector3) -> void:
 	coins.step(delta, at, lava.surface_y)
-	walls.follow_colliders(at.y)
 	spawner.update(camera.view_y, lava.surface_y)
+	walls.sync_colliders()
 	height = maxi(height, floori(at.y - START.y))
 
 
 func _step_thrust(delta: float) -> void:
-	_thrust = minf(_thrust + delta / THRUST_TIME, 1.0)
+	_thrust = minf(_thrust + delta / _thrust_time, 1.0)
 	var at: Vector3 = _thrust_from.lerp(_thrust_to, ease(_thrust, 0.55))
-	player.global_position = at
+	var span: Vector2 = spawner.path.span(at.y)
+	at.x = clampf(at.x, span.x + 0.8, span.y - 0.8)  # round the bends, not through them
+	player.global_position = at + Vector3.BACK * sin(_thrust * PI) * FLIGHT_SWING
 	_step_world(delta, at)
+	spawner.smash_near(at, FLIGHT_REACH)
+	power_fx.exhaust(player.global_position)
 	_puff -= delta
 	if _puff <= 0.0:
 		_puff = 0.09
@@ -346,8 +406,8 @@ func _step_thrust(delta: float) -> void:
 	if _thrust >= 1.0:
 		player.respawn(_thrust_to)
 		player.grounded = false
-		player.linear_velocity = Vector3(0.0, 6.0, 0.0)
-		lava.hold = REVIVE_GRACE
+		player.linear_velocity = Vector3(0.0, _thrust_exit, 0.0)
+		_safe = SAFE_TIME
 		aim.enabled = true
 		state = State.PLAYING
 
@@ -366,10 +426,13 @@ func _process(delta: float) -> void:
 	if is_running():
 		hud.set_height(maxi(floori(player.global_position.y - START.y), 0))
 		camera.follow(visual.global_position.y, player.linear_velocity.y, delta)
+		camera.pan(visual.global_position.x, spawner.path.span(visual.global_position.y + 1.5), delta)
+		hud.power.refresh(powerups)
 	elif state == State.MENU:
 		_demo_blast(delta)
 	visual.showcase_loop = shop.visible and shop.tab == Catalog.KIND_TRAIL
 	trail.follow(visual.global_position, _is_flying() or visual.showcase_loop, delta)
+	power_fx.follow(visual.global_position, delta)
 	wind.follow(camera.view_y, delta)
 	backdrop.follow(camera.view_y, lava.flash, delta)
 	walls.follow(camera.view_y)
@@ -400,6 +463,8 @@ func _earned() -> int:
 ## The box touched the hazard: offer the one revive, otherwise go to the results.
 func _melt() -> void:
 	tutorial.stop()
+	powerups.stop_all()
+	power_fx.clear()
 	aim.enabled = false
 	aim.cancel()
 	player.die()
@@ -498,17 +563,85 @@ func _on_bumped(bumper: Bumper) -> void:
 
 
 func _on_crate_smashed(crate: Crate) -> void:
-	player.refill()
-	player.crate_pop()
-	time_fx.hitstop(0.07)
-	camera.shake(0.45)
+	if state == State.THRUST:
+		camera.shake(0.2)
+	else:
+		player.refill()
+		player.crate_pop()
+		time_fx.hitstop(0.07)
+		camera.shake(0.45)
 	debris.burst(crate.global_position, player.linear_velocity)
 	coins.burst(crate.global_position, map.coins_per_crate)
 	sfx.play(&"crate")
+	if crate.powered:
+		power_fx.burst(crate.global_position, Powerups.COLORS[Powerups.Kind.SURGE])
+		# Crates break inside a physics callback, where the body must not be frozen or moved.
+		_open_powerup.call_deferred()
+
+
+func _open_powerup() -> void:
+	if state == State.PLAYING or state == State.THRUST:
+		powerups.grant(powerups.draw(state == State.THRUST))
+
+
+func _on_powerup_granted(kind: Powerups.Kind) -> void:
+	hud.power.announce(kind)
+	sfx.play(Powerups.SOUNDS[kind], 1.0, 0.0, 0.0)
+	power_fx.burst(visual.global_position, Powerups.COLORS[kind])
+	match kind:
+		Powerups.Kind.ROCKET:
+			var from: Vector3 = Vector3(player.global_position.x, player.global_position.y, 0.0)
+			_fly(from, from.y + ROCKET_HEIGHT, ROCKET_TIME, 9.0)
+		Powerups.Kind.SHIELD:
+			power_fx.show_shield()
+		Powerups.Kind.FRENZY:
+			player.refill()
+			player.free_shells = true
+		Powerups.Kind.SURGE:
+			_set_magnet(SURGE_MAGNET)
+
+
+func _on_powerup_expired(kind: Powerups.Kind) -> void:
+	match kind:
+		Powerups.Kind.FRENZY:
+			player.free_shells = false
+		Powerups.Kind.SURGE:
+			_set_magnet(1.0)
+	if is_running():
+		sfx.play(&"pw_end", 1.0, -6.0, 0.0)
+
+
+func _set_magnet(factor: float) -> void:
+	coins.magnet_radius = save.upgrade_value(Catalog.MAGNET) * factor
+
+
+func _pop_shield() -> void:
+	power_fx.pop_shield()
+	sfx.play(&"shield_pop")
+	camera.shake(0.6)
+	_safe = SAFE_TIME
+
+
+func _on_pane_shattered(pane: IcePane) -> void:
+	for i: int in 3:
+		var along: Vector3 = Vector3(cos(pane.rotation.z), sin(pane.rotation.z), 0.0)
+		ice_shards.burst(pane.global_position + along * pane.length * 0.3 * (i - 1), player.linear_velocity, 8)
+	camera.shake(0.35)
+	sfx.play(&"ice_smash")
+
+
+func _on_vent_blew(vent: Vent) -> void:
+	if is_running() and absf(vent.position.y - player.global_position.y) < 13.0:
+		sfx.play(&"updraft", 1.0, -8.0)
 
 
 func _on_fan_hit(fan: HazardFan) -> void:
 	if state != State.READY and state != State.PLAYING:
+		return
+	if _safe > 0.0:
+		return
+	if powerups.use_shield():
+		_pop_shield()
 		return
 	var push: Vector3 = fan.knockback_for(player.global_position)
 	player.knock(push)
@@ -519,6 +652,6 @@ func _on_fan_hit(fan: HazardFan) -> void:
 
 
 func _on_coin_collected(_at: Vector3) -> void:
-	run_coins += 1
+	run_coins += SURGE_VALUE if powerups.is_on(Powerups.Kind.SURGE) else 1
 	hud.set_coins(run_coins)
 	sfx.play_coin()

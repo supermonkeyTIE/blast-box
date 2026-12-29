@@ -23,6 +23,8 @@ var max_shells: int = 2
 var recoil_speed: float = 15.5
 var shells: int = 2
 var grounded: bool = false
+## Ammo Frenzy: blasts cost nothing while this is on.
+var free_shells: bool = false
 
 var _prev_velocity: Vector3 = Vector3.ZERO
 var _since_fire: float = 1.0
@@ -72,7 +74,8 @@ func fire(direction: Vector3) -> bool:
 	angular_velocity.z += direction.x * 5.0
 	_since_fire = 0.0
 	grounded = false
-	_set_shells(shells - 1)
+	if not free_shells:
+		_set_shells(shells - 1)
 	blasted.emit(global_position + direction * 0.85, direction)
 	return true
 
@@ -108,6 +111,14 @@ func respawn(at: Vector3) -> void:
 	_set_shells(max_shells)
 
 
+## Hands the body over to a scripted flight; respawn() gives it back.
+func hover() -> void:
+	freeze = true
+	grounded = false
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+
+
 func die() -> void:
 	visible = false
 	_freeze_if_dead.call_deferred()
@@ -136,6 +147,12 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		if collider is Bumper:
 			_hit_bumper(collider as Bumper, state.get_contact_local_normal(i), state)
 			break
+		if collider is IcePane:
+			# The pane has already stopped the box; a fast hit gets most of its speed back.
+			if -_prev_velocity.dot(state.get_contact_local_normal(i)) > IcePane.BREAK_SPEED:
+				state.linear_velocity = _prev_velocity * 0.85
+				(collider as IcePane).shatter()
+				break
 		if collider is Ledge:
 			touched = collider
 			if collider == _touched_ledge and _since_fire < REFILL_LOCKOUT:

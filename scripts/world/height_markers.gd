@@ -4,6 +4,8 @@ extends Node3D
 
 const SPACING: int = 25
 
+var path: ShaftPath
+
 var _labels: Array[Label3D] = []
 
 
@@ -43,3 +45,4 @@ func follow(view_y: float) -> void:
 		if not is_equal_approx(label.position.y, metres):
 			label.position.y = metres
 			label.text = "%d M" % metres
+		label.position.x = path.center(metres)

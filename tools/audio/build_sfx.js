@@ -88,6 +88,15 @@ make('purchase', 0.62, [523, 659, 784, 1047].map((f, i) => ({ at: i * 0.075, fro
 make('record', 0.8, [659, 784, 1047, 1319, 1568].map((f, i) => ({ at: i * 0.09, from: f, shape: 'tri', len: 0.8 - i * 0.09, decay: 4, vol: 0.5 })), 0.6);
 make('sizzle', 0.95, [{ noise: true, high: 1800, cut: [9000, 3500], attack: 0.03, decay: 3 }, { from: 330, to: 45, shape: 'saw', len: 0.6, decay: 3, vol: 0.5 }], 0.7);
 make('thruster', 0.95, [{ noise: true, cut: [900, 5000], attack: 0.05, decay: 1.4 }, { from: 90, to: 420, shape: 'saw', attack: 0.05, decay: 1.2, vol: 0.45 }], 0.75);
+make('pw_rocket', 0.7, [boom(160), { noise: true, cut: [700, 7000], attack: 0.03, decay: 2.2 }, { from: 180, to: 1400, shape: 'saw', len: 0.5, decay: 1.5, vol: 0.5 }], 0.8);
+make('pw_shield', 0.55, [392, 587, 784].map((f, i) => ({ at: i * 0.05, from: f, to: f * 1.5, shape: 'sine', len: 0.4, decay: 3, vol: 0.55, vibrato: [14, 0.03] })), 0.7);
+make('pw_frenzy', 0.5, [0, 0.06, 0.12, 0.18, 0.24].map((at, i) => ({ at, len: 0.09, from: 440 * Math.pow(1.19, i), shape: 'square', decay: 3, vol: 0.45 })).concat([{ noise: true, high: 1500, len: 0.3, decay: 4, vol: 0.5 }]), 0.65);
+make('pw_surge', 0.6, [988, 1319, 1568, 1976, 2637].map((f, i) => ({ at: i * 0.05, from: f, shape: 'tri', len: 0.3, decay: 4, vol: 0.5 })), 0.65);
+make('pw_end', 0.25, [{ from: 620, to: 260, shape: 'tri', decay: 3 }], 0.4);
+make('shield_pop', 0.42, [boom(240), { noise: true, high: 1800, len: 0.12, cut: [10000, 5000], decay: 4 }, { from: 1300, to: 240, len: 0.3, decay: 3, vol: 0.6, vibrato: [30, 0.1] }], 0.75);
+make('ice_smash', 0.5, [{ noise: true, high: 2600, len: 0.1, cut: [10000, 8000], decay: 3 },
+  ...[0, 0.04, 0.07, 0.12, 0.17, 0.25].map((at, i) => ({ at, len: 0.18, from: 2100 + (i * 619) % 1900, decay: 6, vol: 0.4 }))], 0.65);
+make('updraft', 0.9, [{ noise: true, high: 500, cut: [900, 5200], attack: 0.25, decay: 1.6 }, { from: 220, to: 520, attack: 0.3, decay: 2, vol: 0.2 }], 0.45);
 // Seamless ambience: render past the end, then crossfade the overhang into the start.
 function makeLoop(name, seconds, sample) {
   seed = 3;
