@@ -1,9 +1,10 @@
 class_name Hud
 extends CanvasLayer
-## In-run readouts and the first-blast hint.
+## In-run readouts, the first-blast hint and the first-run tutorial prompts.
 
 var _shown_height: int = -1
 var _shown_coins: int = -1
+var _prompt: TutorialPrompt = TutorialPrompt.new()
 
 @onready var _run: Control = $Run
 @onready var _height: Label = $Run/Height
@@ -14,6 +15,7 @@ var _shown_coins: int = -1
 
 
 func _ready() -> void:
+	_run.add_child(_prompt)
 	get_window().size_changed.connect(_fit_orientation)
 	_fit_orientation()
 
@@ -21,6 +23,7 @@ func _ready() -> void:
 func show_run(best: int) -> void:
 	_run.visible = true
 	_hint.visible = true
+	_prompt.dismiss()
 	_best.text = "BEST %d M" % best if best > 0 else ""
 	set_height(0)
 	set_coins(0)
@@ -28,11 +31,22 @@ func show_run(best: int) -> void:
 
 func hide_run() -> void:
 	_run.visible = false
+	_prompt.dismiss()
 	set_slow(0.0)
 
 
 func hide_hint() -> void:
 	_hint.visible = false
+
+
+## Replaces the static hint while the tutorial is talking.
+func show_prompt(text: String) -> void:
+	hide_hint()
+	_prompt.present(text)
+
+
+func fade_prompt() -> void:
+	_prompt.fade_out()
 
 
 func set_height(metres: int) -> void:

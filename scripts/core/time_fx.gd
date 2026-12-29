@@ -6,7 +6,7 @@ signal slow_changed(active: bool)
 
 const SLOW_SCALE: float = 0.25
 const HITSTOP_SCALE: float = 0.05
-const BASE_BUDGET: float = 1.2
+const BASE_BUDGET: float = 2.6
 const BLEND_SPEED: float = 9.0
 
 ## Real seconds of slow-mo left before the next refill.

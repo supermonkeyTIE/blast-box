@@ -51,7 +51,8 @@ func _run() -> void:
 		_test_fan, _test_slowmo, _test_mouse_and_touch, _test_coins, _test_game_over_and_retry,
 		_test_sdk_guard, _test_skins_and_audio, _test_save_data, _test_menu_to_game_over_flow, _test_revive,
 		_test_upgrades_apply, _test_maps_differ, _test_shop_catalog, _test_map_pages, _test_trails, _test_skyway_wind,
-		_test_abyss_water, _test_all_layouts_climbable, _test_climb,
+		_test_abyss_water, _test_start_grace, _test_tutorial_flow, _test_tutorial_saving, _test_tutorial_layout,
+		_test_shop_focus_labels, _test_all_layouts_climbable, _test_climb,
 	]:
 		if not only.is_empty() and not only.has(test.get_method()):
 			continue
@@ -213,11 +214,14 @@ func _test_slowmo() -> void:
 	for i: int in 30:
 		await get_tree().process_frame
 	_check(is_equal_approx(Engine.time_scale, 0.25), "holding in mid-air slows time: %f" % Engine.time_scale)
-	for i: int in 70:
+	for i: int in 110:
 		await get_tree().process_frame
-	_check(is_equal_approx(Engine.time_scale, 1.0), "slow-mo runs out after 1.2 s")
+	_check(is_equal_approx(Engine.time_scale, 0.25), "slow-mo still runs after 2.3 s: %f" % Engine.time_scale)
+	for i: int in 30:
+		await get_tree().process_frame
+	_check(is_equal_approx(Engine.time_scale, 1.0), "slow-mo runs out after 2.6 s")
 	game.player.refill()
-	_check(is_equal_approx(game.time_fx.budget, 1.2), "refill restores slow-mo")
+	_check(is_equal_approx(game.time_fx.budget, 2.6), "refill restores slow-mo")
 
 
 func _test_mouse_and_touch() -> void:
@@ -467,7 +471,7 @@ func _test_upgrades_apply() -> void:
 	game.apply_loadout()
 	game.start_run()
 	_check(game.player.shells == 4 and is_equal_approx(game.player.recoil_speed, 17.9), "ammo 4, recoil 17.9")
-	_check(is_equal_approx(game.time_fx.budget, 2.4), "slow-mo 2.4 s")
+	_check(is_equal_approx(game.time_fx.budget, 4.6), "slow-mo 4.6 s")
 	_isolate(ChunkLibrary.Kind.CRATE, Vector3(0.0, 900.0, 0.0))
 	_drop_player(Vector3(0.0, 100.0, 0.0))
 	game.coins.spawn(Vector3(4.4, 99.0, 0.0))
@@ -613,6 +617,121 @@ func _test_abyss_water() -> void:
 	_check(bumper._pad.mesh != plain, "bumpers glow")
 	_select_map(&"foundry")
 	_check(is_zero_approx(game.player.linear_damp) and game.sfx.world_pitch == 1.0, "leaving the water restores everything")
+
+
+func _test_start_grace() -> void:
+	await _ticks(200)
+	_check(is_equal_approx(game.lava.surface_y, Lava.START_Y), "slag sleeps until the first shot")
+	game.fire(Vector3.DOWN)
+	_drop_player(Vector3(0.0, 5.0, 0.0))
+	game.player.freeze = true
+	await _ticks(170)
+	_check(is_equal_approx(game.lava.surface_y, Lava.START_Y), "and for 3 s after it")
+	await _ticks(30)
+	_check(game.lava.surface_y > Lava.START_Y, "then it rises")
+	var foundry: MapDef = Catalog.MAPS[0]
+	_check(is_equal_approx(foundry.speed_at(0.0), 1.3 * 0.6), "foundry starts gently: %f" % foundry.speed_at(0.0))
+	_check(foundry.speed_at(29.9) < foundry.speed_at(30.0) and foundry.speed_at(10.0) < foundry.speed_at(20.0), "and eases up smoothly")
+	_check(is_equal_approx(foundry.speed_at(30.0), 1.3 + 30.0 * 0.011), "full speed from 30 m")
+	_check(is_equal_approx(Catalog.MAPS[1].speed_at(0.0), 1.65) and is_equal_approx(Catalog.MAPS[2].speed_at(0.0), 1.95), "later maps keep their speed")
+
+
+func _test_tutorial_flow() -> void:
+	var prompt: TutorialPrompt = game.hud._prompt
+	_check(game.tutorial.step == Tutorial.Step.AIM and prompt.visible, "a new player gets the first prompt")
+	_check(prompt._text == "HOLD & AIM TO SLOW TIME" and game.indicator.coaching, "it teaches aiming")
+	_check(prompt.size.y > 40.0 and prompt.size.y < 160.0, "the very first prompt is a compact banner: %s" % prompt.size)
+	_check(not (game.hud.get_node("Run/Hint") as Label).visible, "the static hint stays out of the way")
+	await _ticks(20)
+	game.aim.holding = true
+	for i: int in 200:
+		await get_tree().process_frame
+	_check(prompt._text == "RELEASE TO BLAST OPPOSITE" and not game.indicator.coaching, "aiming advances it")
+	_check(is_equal_approx(game.lava.surface_y, Lava.START_Y), "slag is paused while learning to aim")
+	game.aim.holding = false
+	await _ticks(2)
+	_check(game.tutorial.step == Tutorial.Step.AIM, "a cancelled touch goes back a step")
+	game.aim.holding = true
+	for i: int in 30:
+		await get_tree().process_frame
+	_check(is_equal_approx(Engine.time_scale, 0.25), "the first aim really slows time")
+	_isolate(ChunkLibrary.Kind.CRATE, Vector3(0.0, 900.0, 0.0))
+	_drop_player(Vector3(0.0, 100.0, 0.0))
+	game.aim._release()
+	_check(game.state == Game.State.PLAYING and prompt._text == "LAND OR BREAK CRATES TO RELOAD", "the shot advances it")
+	_check(is_equal_approx(game.time_fx.budget, 2.6), "practice did not use up slow-mo")
+	_check(not game.save.tutorial_completed, "not complete yet")
+	game.player.refill()
+	for i: int in 60:
+		await get_tree().process_frame
+	_check(game.tutorial.step == Tutorial.Step.RELOAD, "an instant reload still leaves time to read")
+	for i: int in 30:
+		await get_tree().process_frame
+	_check(not game.tutorial.is_active() and game.save.tutorial_completed, "reloading completes it")
+	_check(prompt.visible and prompt.modulate.a < 1.0, "the prompt fades")
+	for i: int in 40:
+		await get_tree().process_frame
+	_check(not prompt.visible, "and is gone")
+
+
+func _test_tutorial_saving() -> void:
+	game.open_menu()
+	_check(not game.tutorial.is_active() and not game.save.tutorial_completed, "leaving before a shot does not complete it")
+	game.start_run()
+	_isolate(ChunkLibrary.Kind.CRATE, Vector3(0.0, 900.0, 0.0))
+	_drop_player(Vector3(0.0, 100.0, 0.0))
+	game.fire(Vector3.DOWN)
+	for i: int in 200:
+		await get_tree().process_frame
+	_check(game.tutorial.is_active(), "without a reload the prompt is still up after 3.3 s")
+	for i: int in 20:
+		await get_tree().process_frame
+	_check(game.save.tutorial_completed and SaveData.new(save_path).tutorial_completed, "3.5 s completes and persists it")
+	game.start_run()
+	await _ticks(2)
+	_check(not game.tutorial.is_active() and not game.hud._prompt.visible, "repeat runs are not interrupted")
+	_check((game.hud.get_node("Run/Hint") as Label).visible, "repeat runs keep the short hint")
+	game.save.tutorial_completed = false
+	game.start_run()
+	game.fire(Vector3.DOWN)
+	game.lava.surface_y = game.player.position.y + 1.0
+	await _ticks(2)
+	_check(game.save.tutorial_completed and not game.hud._prompt.visible, "dying after the first shot completes it")
+
+	var veteran: SaveData = SaveData.new(save_path + ".veteran")
+	_check(not veteran.tutorial_completed, "a fresh save has not seen it")
+	_check(veteran.merge_cloud('{"revision":9,"bests":{"foundry":40}}') and veteran.tutorial_completed, "saves older than the tutorial skip it")
+	_check(veteran.merge_cloud('{"revision":10,"tutorial_completed":false}') and veteran.tutorial_completed, "a cloud copy never brings it back")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path + ".veteran"))
+
+
+func _test_tutorial_layout() -> void:
+	var run: Control = game.hud.get_node("Run") as Control
+	run.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	for area: Vector2 in [Vector2(1280, 720), Vector2(1560, 720), Vector2(720, 1280), Vector2(720, 1560)]:
+		run.size = area
+		for step: Tutorial.Step in Tutorial.PROMPTS:
+			game.hud.show_prompt(Tutorial.PROMPTS[step])
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var box: Rect2 = Rect2(game.hud._prompt.position, game.hud._prompt.size)
+			_check(box.position.x >= 20.0 and box.end.x <= area.x - 20.0, "fits %s: %s" % [area, box])
+			_check(absf(box.get_center().x - area.x * 0.5) < 1.0, "centred in %s: %s" % [area, box])
+			_check(box.position.y >= 138.0 and box.end.y < area.y * 0.4, "below the score, above the action in %s: %s" % [area, box])
+
+
+func _test_shop_focus_labels() -> void:
+	game.open_shop()
+	game.save.add_coins(5000)
+	for text: String in ["2.6 s slow-mo  >  3.1 s slow-mo", "3.1 s slow-mo  >  3.6 s slow-mo",
+			"3.6 s slow-mo  >  4.1 s slow-mo", "4.1 s slow-mo  >  4.6 s slow-mo", "4.6 s slow-mo"]:
+		game.shop.refresh()
+		var shown: Array[String] = []
+		for label: Node in game.shop._list.find_children("*", "Label", true, false):
+			shown.append((label as Label).text)
+		_check(text in shown, "shop shows '%s'" % text)
+		game.shop.buy_upgrade(Catalog.FOCUS)
+	_check(is_equal_approx(game.time_fx.max_budget, 4.6), "the last level applies")
 
 
 ## Stacks each layout (both mirrors) on itself. One success in five seeded tries proves the
