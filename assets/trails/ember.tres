@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="TrailDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/trail_def.gd" id="1"]
+
+[sub_resource type="Gradient" id="r"]
+offsets = PackedFloat32Array(0, 0.3, 0.7, 1)
+colors = PackedColorArray(1.000, 0.953, 0.722, 1, 1.000, 0.753, 0.180, 1, 1.000, 0.416, 0.102, 1, 0.541, 0.122, 0.047, 1)
+
+[resource]
+script = ExtResource("1")
+id = &"ember"
+display_name = "EMBER WAKE"
+description = "Hot on your own heels"
+cost = 280
+shape = 1
+ramp = SubResource("r")
+size = Vector2(0.28, 0.03)
+spacing = 0.2
+lifetime = 0.85
+scatter = 0.2
+drift = 1.5
+gravity = 2.2
+spin = 9.0
+size_jitter = 0.5

@@ -2,11 +2,14 @@ class_name MapDef
 extends Resource
 ## One selectable shaft: palette, hazard look, tuning and unlock rules.
 
+enum Setting { SHAFT, SKY, TRENCH }
+
 @export var id: StringName = &"foundry"
 @export var display_name: String = ""
 @export var tagline: String = ""
 @export var hazard_name: String = "SLAG"
-@export_range(1, 3) var difficulty: int = 1
+@export_range(1, 5) var difficulty: int = 1
+@export var defeat_text: String = "MELTED!"
 
 @export_group("Unlock and payout")
 ## Either pay the coins or reach the height on any map. Zero means free.
@@ -31,7 +34,23 @@ extends Resource
 ## Above 1, harder layouts appear at proportionally lower heights.
 @export var intensity: float = 1.0
 
+@export_group("Physics twist")
+@export var gravity: float = 22.0
+## Water drag, used as the player's linear damping.
+@export var drag: float = 0.0
+## Sideways acceleration of the periodic gusts; zero means no wind.
+@export var wind: float = 0.0
+
+@export_group("Sound")
+@export var pitch: float = 1.0
+## Looping background clip; empty means silence.
+@export var ambience: StringName = &""
+## Extra clip layered under blasts, bounces and landings.
+@export var layer: StringName = &""
+@export var defeat_sound: StringName = &"sizzle"
+
 @export_group("Look")
+@export var theme: Setting = Setting.SHAFT
 ## Multiplies the slate wall palette; channels above 1 are fine.
 @export var wall_tint: Color = Color.WHITE
 @export var accent: Color = Color("ff8a2a")

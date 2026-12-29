@@ -33,8 +33,14 @@ function make(name, seconds, voices, gain = 0.8) {
       buf[Math.floor(at * RATE) + i] += s * vol * Math.min(t / attack, 1) * Math.exp(-decay * k) * Math.min((1 - k) * 12, 1);
     }
   }
+  for (let i = 0; i < n; i++) buf[i] = Math.tanh(buf[i] * 1.2);
+  writeWav(name, buf, gain);
+}
+
+function writeWav(name, buf, gain) {
+  const n = buf.length;
   let peak = 0;
-  for (let i = 0; i < n; i++) { buf[i] = Math.tanh(buf[i] * 1.2); peak = Math.max(peak, Math.abs(buf[i])); }
+  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(buf[i]));
   const wav = Buffer.alloc(44 + n * 2);
   wav.write('RIFF', 0); wav.writeUInt32LE(36 + n * 2, 4); wav.write('WAVEfmt ', 8);
   wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
@@ -56,6 +62,14 @@ make('blast_popcorn', 0.4, [boom(240, 0.6),
   ...[0, 0.05, 0.14, 0.25].map(at => ({ at, len: 0.03, noise: true, cut: [9000, 4000], vol: 0.7 }))]);
 make('blast_slime', 0.42, [boom(130), { from: 260, to: 700, len: 0.16, decay: 2, vol: 0.6, vibrato: [24, 0.3] },
   { at: 0.13, from: 520, to: 120, decay: 3, vol: 0.55, vibrato: [18, 0.35] }, { noise: true, cut: [1800, 300], decay: 4, vol: 0.7 }]);
+make('blast_bubble', 0.42, [boom(210, 0.7), ...[0, 0.05, 0.1, 0.16, 0.21, 0.28].map((at, i) => ({ at, len: 0.09, from: 340 + (i * 211) % 420, to: 1150 + (i * 173) % 500, decay: 3, vol: 0.5 })), { noise: true, cut: [1500, 300], decay: 6, vol: 0.5 }]);
+make('blast_lightning', 0.46, [boom(120, 0.8), { noise: true, high: 1200, len: 0.09, cut: [10000, 6000], decay: 2, vol: 1.1 },
+  ...[0.07, 0.12, 0.2, 0.27].map(at => ({ at, len: 0.045, noise: true, high: 2200, cut: [10000, 7000], decay: 3, vol: 0.8 })), { shape: 'saw', from: 900, to: 70, decay: 4, vol: 0.4, vibrato: [61, 0.4] }]);
+make('blast_star', 0.5, [boom(260, 0.6), { noise: true, len: 0.08, cut: [9000, 2500], decay: 4, vol: 0.6 },
+  ...[1319, 1760, 2217, 2637, 3520].map((f, i) => ({ at: 0.03 + i * 0.045, len: 0.24, from: f, decay: 4, vol: 0.28 }))]);
+make('bubbles', 0.5, [0, 0.07, 0.13, 0.22, 0.29, 0.38].map((at, i) => ({ at, len: 0.1, from: 260 + (i * 149) % 300, to: 760 + (i * 233) % 520, attack: 0.012, decay: 2.5, vol: 0.6 })), 0.45);
+make('gust', 1.5, [{ noise: true, high: 260, cut: [500, 2600], attack: 0.7, decay: 1.2 }, { noise: true, high: 900, cut: [3200, 1500], attack: 0.9, decay: 1, vol: 0.4 }], 0.6);
+make('thunder', 1.4, [{ noise: true, cut: [1400, 90], attack: 0.01, decay: 3.2, vol: 1.3 }, { at: 0.16, noise: true, cut: [500, 70], attack: 0.08, decay: 2.6, vol: 1.2 }, { from: 70, to: 32, decay: 3, vol: 0.6 }], 0.75);
 make('slow_in', 0.4, [{ noise: true, cut: [3500, 250], attack: 0.05, decay: 2.5, vol: 0.8 }, { from: 520, to: 130, attack: 0.03, decay: 2.5, vol: 0.5 }], 0.5);
 make('slow_out', 0.26, [{ noise: true, cut: [300, 4000], attack: 0.08, decay: 1.5, vol: 0.8 }, { from: 150, to: 540, attack: 0.05, decay: 2, vol: 0.45 }], 0.45);
 make('bumper', 0.38, [{ from: 210, to: 620, len: 0.14, decay: 1.5 }, { at: 0.06, from: 640, to: 560, shape: 'tri', decay: 4, vol: 0.6, vibrato: [22, 0.07] }], 0.75);
@@ -74,5 +88,19 @@ make('purchase', 0.62, [523, 659, 784, 1047].map((f, i) => ({ at: i * 0.075, fro
 make('record', 0.8, [659, 784, 1047, 1319, 1568].map((f, i) => ({ at: i * 0.09, from: f, shape: 'tri', len: 0.8 - i * 0.09, decay: 4, vol: 0.5 })), 0.6);
 make('sizzle', 0.95, [{ noise: true, high: 1800, cut: [9000, 3500], attack: 0.03, decay: 3 }, { from: 330, to: 45, shape: 'saw', len: 0.6, decay: 3, vol: 0.5 }], 0.7);
 make('thruster', 0.95, [{ noise: true, cut: [900, 5000], attack: 0.05, decay: 1.4 }, { from: 90, to: 420, shape: 'saw', attack: 0.05, decay: 1.2, vol: 0.45 }], 0.75);
+// Seamless ambience: render past the end, then crossfade the overhang into the start.
+function makeLoop(name, seconds, sample) {
+  seed = 3;
+  const n = Math.round(seconds * RATE), fade = Math.round(0.5 * RATE), raw = new Float64Array(n + fade);
+  for (let i = 0; i < raw.length; i++) raw[i] = sample(i / RATE);
+  for (let i = 0; i < fade; i++) { const k = i / fade; raw[i] = raw[i] * Math.sqrt(k) + raw[n + i] * Math.sqrt(1 - k); }
+  writeWav(name, raw.subarray(0, n), 0.7);
+}
+const lowpass = () => { let v = 0; return (x, hz) => (v += (1 - Math.exp(-TAU * hz / RATE)) * (x - v)); };
+{ const a = lowpass(), b = lowpass(), c = lowpass();
+  makeLoop('amb_sky', 4, t => { const s = a(rand(), 620 + 320 * Math.sin(TAU * t / 4)); return (s - b(s, 140)) * (0.75 + 0.25 * Math.sin(TAU * t / 2)) + c(rand(), 200) * 0.5; }); }
+{ const a = lowpass(), b = lowpass();
+  makeLoop('amb_deep', 4, t => b(a(rand(), 150), 220) * 3 + 0.1 * Math.sin(TAU * 55 * t) * (0.7 + 0.3 * Math.sin(TAU * t / 2))
+    + [0.4, 1.3, 1.42, 2.6, 3.1].reduce((s, at, i) => { const k = (t - at) / 0.14; return k < 0 || k > 1 ? s : s + 0.09 * Math.sin(TAU * (300 + 60 * i + 500 * k) * (t - at)) * Math.sin(Math.PI * k); }, 0)); }
 const files = fs.readdirSync(OUT).filter(f => f.endsWith('.wav'));
 console.log(files.length, 'clips', files.reduce((a, f) => a + fs.statSync(path.join(OUT, f)).size, 0), 'bytes');

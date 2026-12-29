@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="TrailDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/trail_def.gd" id="1"]
+
+[sub_resource type="Gradient" id="r"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(1.000, 1.000, 1.000, 1, 0.784, 0.957, 1.000, 1)
+
+[sub_resource type="Gradient" id="t"]
+interpolation_mode = 1
+offsets = PackedFloat32Array(0, 0.25, 0.5, 0.75)
+colors = PackedColorArray(0.490, 0.957, 1.000, 1, 0.749, 0.973, 1.000, 1, 1.000, 0.651, 0.933, 1, 0.604, 0.722, 1.000, 1)
+
+[resource]
+script = ExtResource("1")
+id = &"bubbles"
+display_name = "BUBBLE STREAM"
+description = "Leave them fizzing"
+cost = 200
+shape = 2
+ramp = SubResource("r")
+tints = SubResource("t")
+size = Vector2(0.36, 0.14)
+spacing = 0.3
+lifetime = 1.1
+scatter = 0.26
+drift = 0.5
+gravity = 3.5
+size_jitter = 0.5

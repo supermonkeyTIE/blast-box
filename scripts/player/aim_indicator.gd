@@ -37,6 +37,7 @@ func _ready() -> void:
 	sphere.rings = 4
 	sphere.material = _flat(Color("fff1c4"))
 	_dots = MeshLib.make_multimesh(sphere, DOTS)
+	_dots.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_dots.top_level = true
 	add_child(_dots)
 	player.shells_changed.connect(_on_shells_changed)
@@ -86,7 +87,7 @@ func _update_dots(aim: Vector3, show_dots: bool) -> void:
 		var limit: float = ShaftWalls.HALF_WIDTH - Player.HALF_SIZE
 		for i: int in DOTS:
 			var t: float = DOT_STEP * (i + 1.5)
-			var at: Vector3 = global_position + velocity * t + Vector3.DOWN * 0.5 * gravity * t * t
+			var at: Vector3 = global_position + Player.flight_offset(velocity, gravity, player.linear_damp, t)
 			if absf(at.x) > limit:
 				break
 			var dot: Basis = Basis.from_scale(Vector3.ONE * (1.0 - 0.055 * i))

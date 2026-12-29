@@ -6,16 +6,29 @@ const LAUNCH_SPEED: float = 17.5
 const HEADROOM: float = 5.5
 ## Weaker rebound off the sides and underside.
 const BACK_SPEED: float = 9.0
+const GLOWING: PackedScene = preload("res://assets/models/bumper_abyss.glb")
+
+static var _plain_mesh: Mesh
+static var _glowing_mesh: Mesh
 
 var launch_speed: float = LAUNCH_SPEED
 
 var _squash: float = 0.0
 
 @onready var _model: Node3D = $Model
+@onready var _pad: MeshInstance3D = _model.find_children("*", "MeshInstance3D", true, false)[0] if not _model is MeshInstance3D else _model
 
 
 func _ready() -> void:
 	set_process(false)
+
+
+## Bioluminescent look for the underwater map; the shape is the same.
+func set_glowing(value: bool) -> void:
+	if _glowing_mesh == null:
+		_plain_mesh = _pad.mesh
+		_glowing_mesh = MeshLib.first_mesh(GLOWING)
+	_pad.mesh = _glowing_mesh if value else _plain_mesh
 
 
 func launch_direction() -> Vector3:

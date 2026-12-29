@@ -9,13 +9,25 @@ var _labels: Array[Label3D] = []
 
 func _ready() -> void:
 	for i: int in 3:
-		var label: Label3D = Label3D.new()
-		label.font_size = 160
-		label.pixel_size = 0.0125
-		label.outline_size = 0
-		label.position.z = ShaftWalls.BACK_Z + 0.12
+		var label: Label3D = _make_label()
+		label.position.z = ShaftWalls.BACK_Z + 0.2
 		add_child(label)
 		_labels.append(label)
+
+
+func warm_up(warmup: ShaderWarmup) -> void:
+	var label: Label3D = _make_label()
+	label.text = "0123456789 M"
+	label.modulate = _labels[0].modulate
+	warmup.show_speck(label)
+
+
+func _make_label() -> Label3D:
+	var label: Label3D = Label3D.new()
+	label.font_size = 160
+	label.pixel_size = 0.0125
+	label.outline_size = 0
+	return label
 
 
 func set_map(map: MapDef) -> void:

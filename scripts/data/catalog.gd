@@ -4,7 +4,9 @@ extends RefCounted
 
 const KIND_SKIN: StringName = &"skin"
 const KIND_BLAST: StringName = &"blast"
+const KIND_TRAIL: StringName = &"trail"
 const KIND_MAP: StringName = &"map"
+const KINDS: Array[StringName] = [KIND_SKIN, KIND_BLAST, KIND_TRAIL, KIND_MAP]
 
 const AMMO: StringName = &"ammo"
 const POWER: StringName = &"power"
@@ -15,20 +17,37 @@ const MAPS: Array[MapDef] = [
 	preload("res://assets/maps/foundry.tres"),
 	preload("res://assets/maps/cryo.tres"),
 	preload("res://assets/maps/scrapyard.tres"),
+	preload("res://assets/maps/skyway.tres"),
+	preload("res://assets/maps/abyss.tres"),
 ]
 const SKINS: Array[SkinDef] = [
 	preload("res://assets/skins/foundry_bot.tres"),
 	preload("res://assets/skins/chrome_toaster.tres"),
 	preload("res://assets/skins/retro_crt.tres"),
 	preload("res://assets/skins/lucky_die.tres"),
+	preload("res://assets/skins/boombox.tres"),
 	preload("res://assets/skins/treasure_chest.tres"),
+	preload("res://assets/skins/deep_diver.tres"),
+	preload("res://assets/skins/toy_rocket.tres"),
+	preload("res://assets/skins/gold_bullion.tres"),
 ]
 const BLASTS: Array[BlastStyle] = [
 	preload("res://assets/blasts/foundry.tres"),
 	preload("res://assets/blasts/confetti.tres"),
 	preload("res://assets/blasts/popcorn.tres"),
 	preload("res://assets/blasts/plasma.tres"),
+	preload("res://assets/blasts/bubble.tres"),
 	preload("res://assets/blasts/slime.tres"),
+	preload("res://assets/blasts/lightning.tres"),
+	preload("res://assets/blasts/starburst.tres"),
+]
+const TRAILS: Array[TrailDef] = [
+	preload("res://assets/trails/none.tres"),
+	preload("res://assets/trails/smoke.tres"),
+	preload("res://assets/trails/bubbles.tres"),
+	preload("res://assets/trails/ember.tres"),
+	preload("res://assets/trails/neon.tres"),
+	preload("res://assets/trails/rainbow.tres"),
 ]
 ## `values` has one entry per level including level 0; `costs` one per purchase.
 const UPGRADES: Array[Dictionary] = [
@@ -51,6 +70,7 @@ static func items(kind: StringName) -> Array[Resource]:
 	match kind:
 		KIND_SKIN: list.assign(SKINS)
 		KIND_BLAST: list.assign(BLASTS)
+		KIND_TRAIL: list.assign(TRAILS)
 		KIND_MAP: list.assign(MAPS)
 	return list
 

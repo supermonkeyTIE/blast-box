@@ -10,6 +10,9 @@ uniform bool is_front = false;
 uniform float flow = 1.0;
 // Bright electric filaments, used by the cryo-plasma.
 uniform float veins = 0.0;
+// Sheet width factor, so the pattern keeps its scale on the wide storm front.
+uniform float stretch = 1.0;
+uniform float flash = 0.0;
 
 varying vec3 wpos;
 varying float below;
@@ -29,11 +32,12 @@ float noise(vec2 p) {
 }
 
 void vertex() {
-	float wave = 0.13 * sin(VERTEX.x * 1.3 + TIME * 2.0) + 0.08 * sin(VERTEX.x * 2.7 - TIME * 3.1);
+	float x = VERTEX.x * stretch;
+	float wave = 0.13 * sin(x * 1.3 + TIME * 2.0) + 0.08 * sin(x * 2.7 - TIME * 3.1);
 	if (!is_front || UV.y < 0.001) {
 		VERTEX.y += wave;
 	}
-	wpos = VERTEX;
+	wpos = vec3(x, VERTEX.y, VERTEX.z * stretch);
 	below = is_front ? UV.y * 30.0 : 0.0;
 }
 
@@ -51,5 +55,5 @@ void fragment() {
 	} else {
 		col = mix(col, hot, 0.35);
 	}
-	ALBEDO = col;
+	ALBEDO = mix(col, vec3(0.85, 0.8, 1.0), flash * 0.45);
 }

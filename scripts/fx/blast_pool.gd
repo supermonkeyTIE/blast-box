@@ -31,7 +31,6 @@ func equip(new_style: BlastStyle) -> void:
 			effect.set_style(style)
 
 
-## Draws every blast once, hidden behind the back wall, so shaders compile during load.
-func prewarm(at: Vector3) -> void:
-	for i: int in SIZE:
-		play(at, Vector3.UP)
+## Lets the browser compile everything a blast draws while the menu is up.
+func warm_up(warmup: ShaderWarmup) -> void:
+	_effects[0].warm_up(warmup)

@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="BlastStyle" format=3]
+
+[ext_resource type="Script" path="res://scripts/fx/blast_style.gd" id="1"]
+[ext_resource type="Shader" path="res://assets/shaders/spin.gdshader" id="2"]
+[ext_resource type="PackedScene" path="res://assets/models/fx/bolt.glb" id="3"]
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="ShaderMaterial" id="arc"]
+shader = ExtResource("2")
+shader_parameter/spin = 0.0
+shader_parameter/crackle = 22.0
+
+[sub_resource type="SphereMesh" id="puff"]
+material = SubResource("mat")
+radius = 0.2
+height = 0.4
+radial_segments = 10
+rings = 5
+
+[sub_resource type="Gradient" id="colors"]
+interpolation_mode = 1
+offsets = PackedFloat32Array(0, 0.25, 0.5, 0.75)
+colors = PackedColorArray(1.000, 1.000, 1.000, 1, 0.624, 0.847, 1.000, 1, 0.290, 0.659, 1.000, 1, 0.875, 0.953, 1.000, 1)
+
+[sub_resource type="Gradient" id="ramp"]
+offsets = PackedFloat32Array(0, 0.6, 1)
+colors = PackedColorArray(1.000, 1.000, 1.000, 1, 0.812, 0.918, 1.000, 1, 0.227, 0.424, 1.000, 1)
+
+[sub_resource type="Gradient" id="pramp"]
+offsets = PackedFloat32Array(0, 0.3, 1)
+colors = PackedColorArray(1.000, 1.000, 1.000, 1, 0.561, 0.816, 1.000, 1, 0.165, 0.235, 0.753, 1)
+
+[resource]
+script = ExtResource("1")
+id = &"lightning"
+sound = &"blast_lightning"
+display_name = "LIGHTNING ARC"
+description = "Shockingly good recoil"
+cost = 500
+flash_color = Color(0.435, 0.722, 1.000, 1)
+flash_size = 4.6
+flash_time = 0.17
+ring_size = 3.2
+ring_time = 0.2
+ring_inner = Color(1.000, 1.000, 1.000, 1)
+ring_outer = Color(0.239, 0.482, 1.000, 1)
+spark_scene = ExtResource("3")
+spark_material = SubResource("arc")
+spark_colors = SubResource("colors")
+spark_ramp = SubResource("ramp")
+spark_amount = 15
+spark_speed = Vector2(10, 26)
+spark_spread = 40.0
+spark_lifetime = 0.36
+spark_gravity = Vector3(0, 0, 0)
+spark_damping = 40.0
+spark_spin = 0.0
+spark_scale = Vector2(0.7, 1.9)
+puff_mesh = SubResource("puff")
+puff_ramp = SubResource("pramp")
+puff_amount = 5
+shake = 0.46

@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="MapDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/map_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"skyway"
+display_name = "SKYWAY SPIRE"
+tagline = "Open air, sudden gusts, thunder below"
+hazard_name = "STORM"
+difficulty = 4
+defeat_text = "ZAPPED!"
+unlock_coins = 600
+unlock_height = 220
+coin_multiplier = 2.5
+hazard_speed = 2.05
+hazard_per_metre = 0.015
+hazard_max_speed = 6.2
+hazard_max_lag = 17.0
+gap_scale = 1.08
+ledge_width_scale = 0.92
+bumper_launch = 19.0
+fan_speed_scale = 1.4
+coins_per_crate = 4
+intensity = 2.5
+wind = 4.0
+pitch = 1.05
+ambience = &"amb_sky"
+defeat_sound = &"thunder"
+theme = 1
+accent = Color(1.000, 0.706, 0.369, 1)
+sun_color = Color(1.000, 0.878, 0.741, 1)
+ambient_color = Color(0.851, 0.722, 0.910, 1)
+background = Color(0.231, 0.184, 0.400, 1)
+marker_color = Color(1, 0.95, 0.9, 0.55)
+hazard_deep = Color(0.173, 0.086, 0.341, 1)
+hazard_mid = Color(0.357, 0.184, 0.659, 1)
+hazard_hot = Color(0.78, 0.62, 1.000, 1)
+hazard_glow = Color(0.541, 0.302, 1.000, 1)
+hazard_flow = 1.5
+hazard_veins = 0.8

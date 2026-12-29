@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkinDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skin_def.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/skins/deep_diver.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"deep_diver"
+display_name = "DEEP-SEA DIVER"
+description = "Pressure rated, style certified"
+cost = 700
+scene = ExtResource("2")

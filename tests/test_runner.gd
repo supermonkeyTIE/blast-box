@@ -3,7 +3,7 @@ extends Node
 ##   godot --headless --path . --fixed-fps 60 res://tests/test_runner.tscn
 ## Exit code is the number of failed checks. Shards (see run_tests.sh) pass, after "--":
 ##   --only=_test_a,_test_b   --layouts=0,1   --seeds=100,101   --shard=name
-##   --map=cryo   --maxed (all upgrades bought)
+##   --map=cryo (also for layouts: test them with that map's physics)   --maxed (all upgrades bought)
 
 const MAIN: PackedScene = preload("res://scenes/main.tscn")
 const ALL_SEEDS: int = 8
@@ -50,7 +50,8 @@ func _run() -> void:
 		_test_models, _test_boot, _test_recoil_and_shell_limit, _test_ledge_refill, _test_bumper, _test_crate,
 		_test_fan, _test_slowmo, _test_mouse_and_touch, _test_coins, _test_game_over_and_retry,
 		_test_sdk_guard, _test_skins_and_audio, _test_save_data, _test_menu_to_game_over_flow, _test_revive,
-		_test_upgrades_apply, _test_maps_differ, _test_all_layouts_climbable, _test_climb,
+		_test_upgrades_apply, _test_maps_differ, _test_shop_catalog, _test_map_pages, _test_trails, _test_skyway_wind,
+		_test_abyss_water, _test_all_layouts_climbable, _test_climb,
 	]:
 		if not only.is_empty() and not only.has(test.get_method()):
 			continue
@@ -127,11 +128,13 @@ func _test_models() -> void:
 
 
 func _test_boot() -> void:
+	_check(game.warmup.is_busy(), "effects are drawn during load")
 	_check(game.state == Game.State.READY, "starts ready")
 	_check(game.player.shells == 2, "starts with two shells")
 	_check(not game.menu.visible, "menu is closed during a run")
 	_check(game.spawner.chunks.size() >= 3, "chunks exist above the player")
 	await _ticks(60)
+	_check(not game.warmup.is_busy() and game.warmup.get_child_count() == 0, "warm-up cleans up after itself")
 	_check(game.player.grounded, "player rests on the start ledge")
 	_check(is_equal_approx(game.lava.surface_y, Lava.START_Y), "slag waits for the first blast")
 
@@ -482,28 +485,155 @@ func _test_maps_differ() -> void:
 		game.start_run()
 		await _ticks(5)
 		_check(game.lava.PALETTE.get_shader_parameter("lava_color") == entry.hazard_glow, "%s glow applied" % entry.id)
-	_check(speeds[0] < speeds[1] and speeds[1] < speeds[2], "hazards escalate: %s" % [speeds])
+	for i: int in speeds.size() - 1:
+		_check(speeds[i] < speeds[i + 1] and Catalog.MAPS[i].coin_multiplier < Catalog.MAPS[i + 1].coin_multiplier, "map %d is harder and pays more: %s" % [i + 1, speeds])
+
+
+func _select_map(id: StringName) -> void:
+	game.save.owned[Catalog.KIND_MAP].append(id)
+	game.save.equip(Catalog.KIND_MAP, id)
+	game.apply_loadout()
+	game.wind.rng.seed = 7
+	game.start_run()
+
+
+## Buys, equips and reloads every cosmetic through the shop screen.
+func _test_shop_catalog() -> void:
+	game.open_shop()
+	_check(game.shop._tabs.size() == 4, "shop has four tabs")
+	_check(Catalog.SKINS.size() == 9 and Catalog.BLASTS.size() == 8 and Catalog.TRAILS.size() == 6, "catalog is complete")
+	for kind: StringName in [Catalog.KIND_SKIN, Catalog.KIND_BLAST, Catalog.KIND_TRAIL]:
+		game.shop.select_tab(kind)
+		var items: Array[Resource] = Catalog.items(kind)
+		_check(game.shop._list.get_child_count() == items.size(), "%s tab lists everything" % kind)
+		for item: Resource in items:
+			var id: StringName = item.get("id")
+			var cost: int = item.get("cost")
+			if cost > 0:
+				game.save.coins = cost - 1
+				game.shop.buy_or_equip(kind, id)
+				_check(not game.save.owns(kind, id) and game.save.coins == cost - 1, "%s needs its full price" % id)
+				game.save.coins = cost
+			game.shop.buy_or_equip(kind, id)
+			_check(game.save.equipped[kind] == id and (cost == 0 or game.save.coins == 0), "%s bought and equipped" % id)
+			var loaded: SaveData = SaveData.new(save_path)
+			_check(loaded.owns(kind, id) and loaded.equipped[kind] == id, "%s survives a restart" % id)
+	_check(game.trail.style.id == game.save.equipped[Catalog.KIND_TRAIL], "trail is live")
+	var cloud: Array[String] = [""]
+	game.save.saved.connect(func(text: String) -> void: cloud[0] = text)
+	game.save.add_coins(1)
+	var device: SaveData = SaveData.new(save_path + ".other")
+	_check(device.merge_cloud(cloud[0]) and device.equipped[Catalog.KIND_TRAIL] == &"rainbow", "trails travel through the cloud save")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path + ".other"))
+
+
+func _test_map_pages() -> void:
+	game.open_maps()
+	_check(game.map_select.page_count() == 2 and game.map_select._cards.get_child_count() == 3, "first page shows three maps")
+	game.map_select.turn_page(1)
+	_check(game.map_select._cards.get_child_count() == 2 and game.map_select._next.disabled, "second page shows the rest")
+	game.map_select.turn_page(1)
+	_check(game.map_select.page == 1, "paging stops at the end")
+	game.map_select.choose(&"skyway")
+	_check(game.map.id == &"foundry", "skyway starts locked")
+	game.save.commit_run(&"foundry", 220, 0)
+	game.map_select.choose(&"skyway")
+	_check(game.map.id == &"skyway" and not game.save.owns(Catalog.KIND_MAP, &"abyss"), "220 m opens skyway, not abyss")
+	game.save.coins = 900
+	game.map_select.choose(&"abyss")
+	_check(game.map.id == &"abyss" and game.save.coins == 0, "900 coins open abyss")
+	game.open_maps()
+	_check(game.map_select.page == 1, "opens on the page of the selected map")
+
+
+func _test_trails() -> void:
+	_isolate(ChunkLibrary.Kind.CRATE, Vector3(0.0, 900.0, 0.0))
+	for style: TrailDef in Catalog.TRAILS:
+		game.trail.equip(style)
+		_drop_player(Vector3(0.0, 200.0, 0.0), Vector3(9.0, 14.0, 0.0))
+		game.state = Game.State.PLAYING
+		var most: int = 0
+		for i: int in 24:
+			await get_tree().process_frame
+			most = maxi(most, game.trail.live_count())
+		_check(most >= 3 and most < FlightTrail.CAPACITY, "%s follows the flight: %d pieces" % [style.id, most])
+	_drop_player(Vector3(0.0, 300.0, 0.0))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var far: int = 0
+	for i: int in FlightTrail.CAPACITY:
+		if game.trail._age[i] < game.trail.style.lifetime and game.trail._pos[i].y > 230.0 and game.trail._pos[i].y < 295.0:
+			far += 1
+	_check(far == 0, "teleports leave no trail behind")
+	game.start_run()
+	await get_tree().process_frame
+	_check(game.trail.live_count() == 0, "a new run starts clean")
+
+
+func _test_skyway_wind() -> void:
+	_check(is_zero_approx(game.wind.strength), "foundry has no wind")
+	_select_map(&"skyway")
+	_isolate(ChunkLibrary.Kind.CRATE, Vector3(0.0, 900.0, 0.0))
+	game.state = Game.State.PLAYING
+	var warned: Array[int] = [0]
+	game.wind.warned.connect(func() -> void: warned[0] += 1)
+	for i: int in 60 * 6:
+		game.wind.step(1.0 / 60.0)
+		if warned[0] > 0:
+			break
+	_check(warned[0] == 1 and is_zero_approx(game.wind.push()), "streaks warn before the push")
+	_check(not is_zero_approx(game.wind.push(Wind.WARNING_TIME + 0.1)), "the coming push is predictable")
+	while game.wind.phase == Wind.Phase.WARNING:
+		game.wind.step(1.0 / 60.0)
+	_drop_player(Vector3(0.0, 200.0, 0.0))
+	await _ticks(30)
+	var drift: float = game.player.linear_velocity.x
+	_check(signf(drift) == game.wind.side and absf(drift) > 1.0 and absf(drift) < 3.0, "gust pushes gently: %f" % drift)
+	_check(game.walls._scaffolds.visible and not game.walls._panels.visible and game.backdrop._sky.visible, "open air: scaffolding, no walls")
+
+
+func _test_abyss_water() -> void:
+	var speeds: Array[float] = []
+	for id: StringName in [&"foundry", &"abyss"]:
+		_select_map(id)
+		_isolate(ChunkLibrary.Kind.CRATE, Vector3(0.0, 900.0, 0.0))
+		_drop_player(Vector3(0.0, 200.0, 0.0))
+		await _ticks(40)
+		speeds.append(-game.player.linear_velocity.y)
+	_check(speeds[1] < speeds[0] * 0.75 and speeds[1] > 4.0, "sinking is slower than falling: %s" % [speeds])
+	var from: Vector3 = Vector3(0.0, 200.0, 0.0)
+	_drop_player(from, Vector3(6.0, 12.0, 0.0))
+	await _ticks(45)
+	var predicted: Vector3 = from + Player.flight_offset(Vector3(6.0, 12.0, 0.0), game.map.gravity, game.map.drag, 0.75)
+	_check(game.player.position.distance_to(predicted) < 0.6, "aim dots match the water: %s vs %s" % [game.player.position, predicted])
+	_check(game.sfx.world_pitch < 0.9 and game.sfx.world_layer == &"bubbles", "sound is muffled")
+	var bumper: Bumper = _isolate(ChunkLibrary.Kind.BUMPER, Vector3(0.0, 500.0, 0.0)) as Bumper
+	var plain: Mesh = bumper._pad.mesh
+	bumper.set_glowing(true)
+	_check(bumper._pad.mesh != plain, "bumpers glow")
+	_select_map(&"foundry")
+	_check(is_zero_approx(game.player.linear_damp) and game.sfx.world_pitch == 1.0, "leaving the water restores everything")
 
 
 ## Stacks each layout (both mirrors) on itself. One success in five seeded tries proves the
 ## geometry is beatable; the autopilot is not a perfect player.
 func _test_all_layouts_climbable() -> void:
 	for index: int in layouts:
+		var home: StringName = ChunkLibrary.CHUNKS[index].get("map", map_id)
 		for mirrored: bool in [false, true]:
 			var results: Array[int] = []
 			for attempt: int in 5:
-				results.append(await _climb_layout(index, mirrored, attempt))
+				results.append(await _climb_layout(index, home, mirrored, attempt))
 				if results[-1] > 42:
 					break
-			_check(results[-1] > 42, "layout %d mirrored=%s climbable, got %s m" % [index, mirrored, results])
-			print("  layout %d mirrored=%s: %s" % [index, mirrored, results])
+			_check(results[-1] > 42, "%s layout %d mirrored=%s climbable, got %s m" % [home, index, mirrored, results])
+			print("  %s layout %d mirrored=%s: %s" % [home, index, mirrored, results])
 
 
-func _climb_layout(index: int, mirrored: bool, attempt: int) -> int:
-	if ChunkLibrary.CHUNKS[index].has("map"):
-		game.save.owned[Catalog.KIND_MAP].append(ChunkLibrary.CHUNKS[index]["map"])
-		game.save.equip(Catalog.KIND_MAP, ChunkLibrary.CHUNKS[index]["map"])
-		game.apply_loadout()
+func _climb_layout(index: int, home: StringName, mirrored: bool, attempt: int) -> int:
+	if game.map.id != home:
+		_select_map(home)
+	game.wind.rng.seed = 500 + attempt
 	game.start_run()
 	while game.spawner.chunks.size() > 1:
 		var extra: ChunkSpawner.Chunk = game.spawner.chunks.pop_back()
@@ -535,6 +665,7 @@ func _test_climb() -> void:
 	var most_coins: int = 0
 	for run: int in seeds:
 		game.spawner.rng.seed = run
+		game.wind.rng.seed = run
 		game.start_run()
 		var pilot: Autopilot = Autopilot.new()
 		for i: int in 60 * 90:

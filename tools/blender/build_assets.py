@@ -48,6 +48,10 @@ PALETTE = {
     "teal": ("17858A", 0.0, 0.5, 0.0),
     "screen": ("2FE9E4", 0.8, 0.3, 0.0),
     "toast": ("E8B36A", 0.0, 0.8, 0.0),
+    "brass": ("D9A441", 0.05, 0.3, 0.3),
+    "copper": ("B8623A", 0.03, 0.35, 0.3),
+    "magenta": ("FF3FC8", 0.9, 0.4, 0.0),
+    "girder": ("C4482E", 0.05, 0.6, 0.0),
 }
 CELLS = {n: i for i, n in enumerate(PALETTE)}
 
@@ -234,12 +238,12 @@ class Builder:
         for ob in (body, tool):
             bpy.data.objects.remove(ob, do_unlink=True)
 
-    def finish(self):
+    def finish(self, sharp=50):
         me = bpy.data.meshes.new(self.name)
         self.bm.to_mesh(me)
         self.bm.free()
         me.materials.append(self.mat)
-        me.set_sharp_from_angle(angle=math.radians(50))
+        me.set_sharp_from_angle(angle=math.radians(sharp))
         ob = bpy.data.objects.new(self.name, me)
         self.scene.collection.objects.link(ob)
         mod = ob.modifiers.new("wn", "WEIGHTED_NORMAL")
@@ -286,7 +290,7 @@ def player_box(new):
     n.finish()
 
 
-def bumper(new):
+def bumper(new, rim="cyan_dk", pad="cyan", arrow="glow_white", cap="charcoal"):
     b = new("Bumper")
     b.box((2.0, 1.2, 0.2), (0, 0, -0.44), "charcoal", 0.06, 2)
     b.box((1.2, 0.9, 0.14), (0, 0, -0.57), "metal_dk", 0.05, 1)
@@ -294,14 +298,24 @@ def bumper(new):
         b.cyl(0.13, 0.4, (x, -0.3, -0.17), "metal_lt", sides=10)
         for z in (-0.3, -0.2, -0.1):
             b.cyl(0.21, 0.055, (x, -0.3, z), "yellow", sides=10, bevel=0.015)
-    b.box((2.3, 1.45, 0.24), (0, 0, 0.13), "cyan_dk", 0.09, 2)
-    b.box((2.12, 1.28, 0.16), (0, 0, 0.21), "cyan", 0.07, 2)
+    b.box((2.3, 1.45, 0.24), (0, 0, 0.13), rim, 0.09, 2)
+    b.box((2.12, 1.28, 0.16), (0, 0, 0.21), pad, 0.07, 2)
     for x in (-0.62, 0.0, 0.62):  # chevrons point along the launch direction
         b.prism([(x - 0.17, 0.06), (x - 0.17, 0.13), (x, 0.24), (x + 0.17, 0.13), (x + 0.17, 0.06),
-                 (x, 0.17)], -0.76, -0.6, "glow_white")
+                 (x, 0.17)], -0.76, -0.6, arrow)
     for x in (-1.04, 1.04):
-        b.box((0.2, 1.52, 0.32), (x, 0, 0.13), "charcoal", 0.06, 2)
+        b.box((0.2, 1.52, 0.32), (x, 0, 0.13), cap, 0.06, 2)
+    if cap != "charcoal":  # sea-anemone tufts on the bioluminescent version
+        for sx in (-1, 1):
+            for i, (dx, h) in enumerate(((0.0, 0.34), (0.13, 0.24), (-0.1, 0.22))):
+                b.cyl(0.045, h, (sx * (1.02 + dx * 0.6), -0.35 + 0.28 * i, 0.27 + h / 2), pad, r2=0.03, sides=6,
+                      rot=[("Y", sx * (12 + 60 * dx))])
+                b.box((0.11, 0.11, 0.11), (sx * (1.04 + dx), -0.35 + 0.28 * i, 0.3 + h), "glow_white", 0.045, 1)
     b.finish()
+
+
+def bumper_abyss(new):
+    bumper(new, "cyan_dk", "cyan", "magenta", "magenta")
 
 
 def fan(new):
@@ -519,6 +533,220 @@ def treasure_chest(new):
     lid.finish()
 
 
+def deep_diver(new):
+    b = new("Body")
+    b.box((0.92, 0.9, 0.86), (0, 0, 0.04), "brass", 0.24, 4)
+    b.box((0.98, 0.96, 0.14), (0, 0, -0.4), "copper", 0.05, 2)
+    b.box((0.9, 0.9, 0.05), (0, 0, -0.29), "copper", 0.02, 1)
+    for sx in (-1, 1):
+        for y in (-0.485, 0.485):
+            for x in (0.14, 0.37):
+                b.cyl(0.04, 0.05, (sx * x, y, -0.4), "gold", sides=8, bevel=0.012, rot=FRONT)
+    # Front porthole: copper flange, brass lip, dark glass with the face behind it.
+    b.cyl(0.36, 0.12, (0, -0.43, 0.09), "copper", sides=24, bevel=0.03, segs=2, rot=FRONT)
+    b.ring(0.325, 0.265, 0.12, "brass", sides=24, bevel=0.02, loc=(0, -0.48, 0.09))
+    b.cyl(0.275, 0.05, (0, -0.475, 0.09), "visor", sides=24, rot=FRONT)
+    for i in range(8):
+        a = math.radians(45 * i + 22.5)
+        b.cyl(0.024, 0.04, (0.342 * math.cos(a), -0.5, 0.09 + 0.342 * math.sin(a)), "gold", sides=6, rot=FRONT)
+    eyes(b, 0.09, -0.5, 0.105)
+    side = [("Y", 90)]
+    for sx in (-1, 1):
+        b.cyl(0.21, 0.1, (sx * 0.45, 0, 0.09), "copper", sides=18, bevel=0.025, rot=side)
+        b.cyl(0.14, 0.12, (sx * 0.455, 0, 0.09), "cyan_dk", sides=16, rot=side)
+        for r in (0, 90):
+            b.box((0.03, 0.3, 0.035), (sx * 0.515, 0, 0.09), "brass", rot=[("X", r)])
+    b.cyl(0.17, 0.08, (0, 0, 0.49), "copper", sides=16, bevel=0.025)
+    b.finish()
+    t = new("Pop")  # air valve that burps upwards
+    t.cyl(0.07, 0.1, (0, 0, 0.55), "brass", sides=10)
+    t.box((0.3, 0.07, 0.05), (0, 0, 0.6), "red", 0.02, 1)
+    t.box((0.07, 0.3, 0.05), (0, 0, 0.6), "red", 0.02, 1)
+    t.finish()
+
+
+def boombox(new):
+    b = new("Body")
+    b.box((0.98, 0.86, 0.88), (0, 0, -0.02), "charcoal", 0.09, 3)
+    b.box((0.9, 0.06, 0.76), (0, -0.42, -0.02), "metal", 0.03, 1)
+    for sx in (-1, 1):  # twin speakers double as cheeks
+        at = lambda y: (sx * 0.225, y, -0.17)
+        b.cyl(0.215, 0.08, at(-0.45), "chrome", sides=22, bevel=0.025, rot=FRONT)
+        b.cyl(0.175, 0.05, at(-0.475), "visor", sides=22, rot=FRONT)
+        b.cyl(0.15, 0.05, at(-0.49), "metal_dk", r2=0.1, sides=20, rot=FRONT)
+        b.cyl(0.07, 0.06, at(-0.505), "red", sides=14, bevel=0.022, segs=2, rot=FRONT)
+    b.box((0.8, 0.07, 0.29), (0, -0.44, 0.2), "visor", 0.05, 2)
+    eyes(b, 0.2, -0.485, 0.11)
+    for sx in (-1, 1):  # level meters
+        for i, c in enumerate(("cyan", "cyan", "yellow", "red")):
+            b.box((0.09, 0.03, 0.04), (sx * 0.31, -0.48, 0.115 + 0.056 * i), c)
+    for sx in (-1, 1):
+        b.box((0.06, 0.3, 0.3), (sx * 0.49, 0, -0.05), "red", 0.025, 1)
+    for i, c in enumerate(("red", "metal_lt", "metal_lt", "yellow")):
+        b.box((0.12, 0.12, 0.06), (-0.24 + 0.16 * i, -0.24, 0.435), c, 0.02, 1)
+    b.finish()
+    h = new("Pop")  # carry handle
+    for sx in (-1, 1):
+        h.box((0.09, 0.12, 0.22), (sx * 0.38, 0.08, 0.49), "chrome", 0.03, 1)
+    h.box((0.86, 0.14, 0.1), (0, 0.08, 0.6), "red", 0.045, 2)
+    h.finish()
+
+
+def gold_bullion(new):
+    b = new("Body")
+    # Stacked cast bars with the classic sloped sides, bound into one cube.
+    b.box((1.0, 0.98, 0.48), (0, 0, -0.23), "brass", 0.05, 2, taper=0.9)
+    b.box((1.0, 0.98, 0.48), (0, 0, 0.25), "gold", 0.05, 2, taper=0.86)
+    b.box((0.9, 0.88, 0.06), (0, 0, 0.01), "gold_dk", 0.02, 1)
+    b.box((0.66, 0.64, 0.03), (0, 0, 0.485), "gold_dk", 0.012, 1)
+    b.box((0.54, 0.52, 0.04), (0, 0, 0.495), "yellow", 0.015, 1)
+    # Hard white glints sell the polish without real reflections.
+    for x, w, z0, z1, y in ((-0.41, 0.07, -0.42, -0.1, -0.5), (-0.3, 0.03, -0.42, -0.1, -0.5), (0.27, 0.06, 0.07, 0.43, -0.49)):
+        b.prism([(x, z0), (x + w, z0), (x + w + 0.12, z1), (x + 0.12, z1)], y + 0.01, y + 0.1, "glow_white")
+    # Vault-style visor and dial
+    b.box((0.68, 0.12, 0.3), (0, -0.42, 0.24), "gold_dk", 0.06, 2)
+    b.box((0.59, 0.1, 0.225), (0, -0.455, 0.24), "visor", 0.05, 2)
+    eyes(b, 0.24, -0.495, 0.14)
+    b.cyl(0.14, 0.09, (0, -0.47, -0.22), "gold_dk", sides=18, bevel=0.025, rot=FRONT)
+    b.cyl(0.095, 0.11, (0, -0.48, -0.22), "glow_white", sides=16, bevel=0.02, rot=FRONT)
+    for r in (0, 60, 120):
+        b.box((0.3, 0.04, 0.035), (0, -0.535, -0.22), "gold_dk", 0.01, 1, rot=[("Y", r)])
+    b.finish()
+
+
+def toy_rocket(new):
+    b = new("Body")
+    b.box((0.88, 0.88, 0.62), (0, 0, -0.1), "white", 0.16, 3)
+    b.box((0.93, 0.93, 0.16), (0, 0, -0.36), "red", 0.06, 2)
+    b.box((0.9, 0.9, 0.07), (0, 0, 0.16), "metal_lt", 0.03, 1)
+    b.box((0.88, 0.88, 0.3), (0, 0, 0.31), "red", 0.05, 2, taper=0.55)
+    for i in range(3):
+        b.box((0.1, 0.025, 0.1), (-0.2 + 0.2 * i, -0.47, -0.36), "yellow", 0.01, 1, rot=[("Y", 45)])
+    b.cyl(0.27, 0.1, (0, -0.42, 0.0), "metal_lt", sides=22, bevel=0.03, segs=2, rot=FRONT)
+    b.cyl(0.21, 0.1, (0, -0.435, 0.0), "visor", sides=22, bevel=0.02, rot=FRONT)
+    eyes(b, 0.0, -0.485, 0.095)
+    fin = [(0.4, 0.02), (0.565, -0.22), (0.565, -0.46), (0.4, -0.36)]
+    for deg in (0, 90, 180, 270):  # the front fin is left out, it would hide the face
+        if deg != 270:
+            b.prism(fin, -0.05, 0.05, "red", bevel=0.02, matrix=Matrix.Rotation(math.radians(deg), 4, "Z"))
+    b.finish()
+    t = new("Pop")  # nose cone
+    t.cyl(0.2, 0.09, (0, 0, 0.49), "metal_lt", sides=14, bevel=0.02)
+    t.cyl(0.05, 0.1, (0, 0, 0.56), "yellow", sides=8)
+    t.box((0.11, 0.11, 0.11), (0, 0, 0.62), "red", 0.045, 2)
+    t.finish()
+
+
+# --- Environment kit for the open-air and underwater maps.
+
+def scaffold(new):
+    """4 m of open steel tower, 1.5 m wide, whose inner face sits at x = 0. Same from front and back."""
+    b = new("Scaffold")
+    for y in (-1.75, 1.75):
+        for x in (0.14, 1.5):
+            b.box((0.24, 0.24, 4.0), (x, y, 0), "girder")
+        b.box((1.5, 0.14, 0.2), (0.82, y, -1.86), "girder")
+        b.box((1.5, 0.1, 0.12), (0.82, y, 0.0), "girder")
+        for z, sign in ((-0.93, 1), (0.95, -1)):
+            b.box((2.15, 0.08, 0.12), (0.82, y, z), "metal_dk", rot=[("Y", sign * 53)])
+        for x in (0.14, 1.5):
+            for z in (-1.86, 0.0):
+                b.box((0.36, 0.32, 0.36), (x, y, z), "metal_dk", 0.05, 1)
+    b.box((0.16, 3.5, 0.2), (0.14, 0, -1.86), "girder")
+    b.box((0.1, 3.5, 0.12), (0.14, 0, 0), "metal_dk")
+    for sign in (-1, 1):
+        b.box((0.08, 3.9, 0.12), (0.14, 0, sign * 0.95), "metal_dk", rot=[("X", sign * 28)])
+    b.box((0.12, 0.1, 0.2), (0.14, -1.9, 0.9), "orange", 0.03, 1)
+    b.finish()
+
+
+def cloud(new):
+    b = new("Cloud")
+    for (x, y, z), r in (((0, 0, 0), 1.0), ((1.15, 0.1, -0.2), 0.72), ((-1.2, 0.05, -0.15), 0.78),
+                         ((0.55, -0.15, 0.45), 0.66), ((-0.55, 0.1, 0.5), 0.6), ((1.95, 0, -0.42), 0.42),
+                         ((-2.0, 0, -0.4), 0.45)):
+        ball = bmesh.new()
+        bmesh.ops.create_icosphere(ball, subdivisions=2, radius=r)
+        for v in ball.verts:  # flat base
+            v.co.z = max(v.co.z, -0.62 - z)
+        b._merge(ball, "white", Matrix.Translation(Vector((x, y * 1.0, z))))
+    b.finish(sharp=80)
+
+
+def spire(new):
+    """Distant tower, 40 m tall with its tip at the origin."""
+    b = new("Spire")
+    b.box((4.0, 4.0, 26.0), (0, 0, -27.0), "slate")
+    b.box((3.0, 3.0, 8.0), (0, 0, -10.5), "slate")
+    b.box((1.8, 1.8, 4.0), (0, 0, -5.0), "slate")
+    b.box((4.6, 4.6, 0.6), (0, 0, -14.2), "slate")
+    b.box((3.5, 3.5, 0.5), (0, 0, -6.8), "slate")
+    b.cyl(0.9, 1.6, (0, 0, -2.2), "slate", r2=0.2, sides=6)
+    b.cyl(0.12, 2.0, (0, 0, -1.0), "slate", sides=5)
+    b.finish()
+
+
+def rock_panel(new):
+    """4 x 4 m of faceted rock. Border vertices are periodic so neighbours line up."""
+    b = new("Panel")
+    n = 6
+    tones = ("slate", "slate", "slate_dk", "slate_lt", "slate")
+    uv = b.uv
+
+    def height(i, j):
+        i, j = i % n, j % n
+        return (math.sin(i * 2.4 + j * 5.1) + math.sin(i * 4.7 - j * 1.9 + 1.0)) * 0.19
+
+    def shift(i, j, k):
+        inner = 0 < (i if k else j) < n
+        return math.sin((i % n) * 3.3 + (j % n) * 2.1 + k * 2.0) * 0.17 if inner else 0.0
+    grid = [[b.bm.verts.new((-2 + 4 * i / n + (shift(i, j, 1) if 0 < i < n else 0),
+                             0.25 - height(i, j),
+                             -2 + 4 * j / n + (shift(i, j, 0) if 0 < j < n else 0)))
+             for j in range(n + 1)] for i in range(n + 1)]
+    for i in range(n):
+        for j in range(n):
+            quad = (grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1])
+            flip = (i + j) % 2
+            tris = ((quad[0], quad[1], quad[2]), (quad[0], quad[2], quad[3])) if flip else \
+                   ((quad[0], quad[1], quad[3]), (quad[1], quad[2], quad[3]))
+            for t, tri in enumerate(tris):
+                face = b.bm.faces.new(tri)
+                face.smooth = True
+                for loop in face.loops:
+                    loop[uv].uv = cell_uv(tones[(i * 3 + j * 2 + t) % len(tones)])
+    b.finish(sharp=8)
+
+
+def rock_trim(new):
+    """Boulder pillar with glowing coral, replaces the wall trim underwater."""
+    b = new("Trim")
+    for i, (x, z, sx, sz, c) in enumerate(((0.05, -1.5, 0.95, 1.25, "slate"), (-0.06, -0.45, 0.8, 1.2, "slate_lt"),
+                                           (0.08, 0.6, 1.0, 1.25, "slate"), (-0.04, 1.6, 0.82, 1.1, "slate_dk"))):
+        b.box((sx, 0.95, sz), (x, 0, z), c, 0.24, 1, rot=[("Y", 9 * (-1) ** i), ("Z", 14 * i)])
+    for x, z, h, c, lean in ((-0.22, -0.9, 0.42, "magenta", -24), (-0.05, -0.95, 0.55, "magenta", 4), (0.13, -0.9, 0.36, "magenta", 28),
+                             (0.2, 1.0, 0.4, "cyan", 20), (0.02, 1.0, 0.5, "cyan", -8)):
+        turn = math.radians(lean)
+        b.cyl(0.07, h, (x + math.sin(turn) * h / 2, -0.52, z + math.cos(turn) * h / 2), c, r2=0.035, sides=6, rot=[("Y", lean)])
+        b.box((0.13, 0.13, 0.13), (x + math.sin(turn) * h, -0.52, z + math.cos(turn) * h), "glow_white", 0.05, 1)
+    b.finish(sharp=20)
+
+
+def bolt(new):
+    b = new("Bolt")  # 1 m tall zigzag
+    b.prism([(0.02, 0.5), (0.2, 0.5), (0.07, 0.14), (0.22, 0.14), (-0.13, -0.5), (-0.02, -0.04), (-0.18, -0.04)],
+            -0.04, 0.04, "eye")
+    b.finish()
+
+
+def star(new):
+    b = new("Star")
+    pts = [((0.2 if i % 2 == 0 else 0.095) * math.cos(math.pi / 2 + i * math.pi / 5),
+            (0.2 if i % 2 == 0 else 0.095) * math.sin(math.pi / 2 + i * math.pi / 5)) for i in range(10)]
+    b.prism(pts, -0.045, 0.045, "yellow", bevel=0.03)
+    b.finish()
+
+
 def popcorn(new):
     b = new("Kernel")
     for (x, y, z), size, c in (((0, 0, 0.02), 0.13, "white"), ((0.1, 0.02, 0.05), 0.1, "white"),
@@ -530,9 +758,13 @@ def popcorn(new):
 
 
 FOLDERS = {"chrome_toaster": "skins", "retro_crt": "skins", "lucky_die": "skins",
-           "treasure_chest": "skins", "popcorn": "fx"}
+           "treasure_chest": "skins", "popcorn": "fx", "bolt": "fx", "star": "fx",
+           "deep_diver": "skins", "boombox": "skins", "gold_bullion": "skins", "toy_rocket": "skins",
+           "scaffold": "env", "cloud": "env", "spire": "env", "rock_panel": "env", "rock_trim": "env"}
 ASSETS = (player_box, bumper, fan, crate, ledge, coin, crate_chunk, aim_arrow, wall_panel, wall_trim,
-          chrome_toaster, retro_crt, lucky_die, treasure_chest, popcorn)
+          chrome_toaster, retro_crt, lucky_die, treasure_chest, popcorn,
+          deep_diver, boombox, gold_bullion, toy_rocket, bumper_abyss, scaffold, cloud, spire, rock_panel,
+          rock_trim, bolt, star)
 
 
 def main():
@@ -551,8 +783,8 @@ def main():
             b = Builder(name, scene, mat)
             orig = b.finish
 
-            def finish():
-                made.append(orig())
+            def finish(**kw):
+                made.append(orig(**kw))
             b.finish = finish
             return b
 

@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="BlastStyle" format=3]
+
+[ext_resource type="Script" path="res://scripts/fx/blast_style.gd" id="1"]
+[ext_resource type="Shader" path="res://assets/shaders/spin.gdshader" id="2"]
+[ext_resource type="PackedScene" path="res://assets/models/fx/star.glb" id="3"]
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="ShaderMaterial" id="twirl"]
+shader = ExtResource("2")
+shader_parameter/spin = 9.0
+
+[sub_resource type="SphereMesh" id="puff"]
+material = SubResource("mat")
+radius = 0.24
+height = 0.48
+radial_segments = 10
+rings = 5
+
+[sub_resource type="Gradient" id="colors"]
+interpolation_mode = 1
+offsets = PackedFloat32Array(0, 0.25, 0.5, 0.75)
+colors = PackedColorArray(1.000, 0.824, 0.122, 1, 1.000, 0.914, 0.478, 1, 1.000, 0.690, 0.122, 1, 1.000, 0.965, 0.812, 1)
+
+[sub_resource type="Gradient" id="ramp"]
+offsets = PackedFloat32Array(0, 0.7, 1)
+colors = PackedColorArray(1.000, 1.000, 1.000, 1, 1.000, 1.000, 1.000, 1, 1.000, 0.725, 0.353, 1)
+
+[sub_resource type="Gradient" id="pramp"]
+offsets = PackedFloat32Array(0, 0.35, 1)
+colors = PackedColorArray(1.000, 1.000, 1.000, 1, 1.000, 0.886, 0.478, 1, 0.878, 0.541, 0.122, 1)
+
+[resource]
+script = ExtResource("1")
+id = &"starburst"
+sound = &"blast_star"
+display_name = "STARBURST"
+description = "Five stars, would blast again"
+cost = 650
+flash_color = Color(1.000, 0.824, 0.247, 1)
+flash_size = 3.8
+ring_size = 2.6
+ring_time = 0.24
+ring_inner = Color(1.000, 0.949, 0.690, 1)
+ring_outer = Color(1.000, 0.647, 0.122, 1)
+spark_scene = ExtResource("3")
+spark_material = SubResource("twirl")
+spark_colors = SubResource("colors")
+spark_ramp = SubResource("ramp")
+spark_amount = 22
+spark_speed = Vector2(6, 18)
+spark_spread = 40.0
+spark_lifetime = 0.75
+spark_gravity = Vector3(0, -12, 0)
+spark_damping = 9.0
+spark_spin = 0.0
+spark_scale = Vector2(0.6, 1.9)
+puff_mesh = SubResource("puff")
+puff_ramp = SubResource("pramp")
+puff_amount = 5

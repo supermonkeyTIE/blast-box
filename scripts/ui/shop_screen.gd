@@ -1,6 +1,6 @@
 class_name ShopScreen
 extends Screen
-## Three-tab shop. Buys through SaveData and reports what happened; the live 3D preview is
+## Four-tab shop. Buys through SaveData and reports what happened; the live 3D preview is
 ## the real box behind the panel, driven by `previewed`.
 
 signal closed
@@ -12,6 +12,7 @@ signal previewed(kind: StringName, id: StringName)
 const TAB_UPGRADES: StringName = &"upgrade"
 const TABS: Array[Array] = [
 	[TAB_UPGRADES, "UPGRADES"], [Catalog.KIND_SKIN, "BOX SKINS"], [Catalog.KIND_BLAST, "BLAST FX"],
+	[Catalog.KIND_TRAIL, "TRAILS"],
 ]
 
 var tab: StringName = TAB_UPGRADES
@@ -20,6 +21,7 @@ var preview_id: StringName = &""
 var _panel: PanelContainer
 var _coins: HBoxContainer
 var _list: VBoxContainer
+var _scroll: ScrollContainer
 var _tabs: Dictionary[StringName, Button] = {}
 
 
@@ -34,6 +36,7 @@ func select_tab(id: StringName) -> void:
 	preview_id = save.equipped.get(id, &"")
 	previewed.emit(tab, preview_id)
 	refresh()
+	_scroll.scroll_vertical = 0
 
 
 func buy_upgrade(id: StringName) -> void:
@@ -103,13 +106,14 @@ func _build() -> void:
 	var tabs: HBoxContainer = UiKit.row(8)
 	for entry: Array in TABS:
 		var id: StringName = entry[0]
-		var button: Button = _button(entry[1], 20, UiKit.SLATE, select_tab.bind(id), 9)
+		var button: Button = _button(entry[1], 18, UiKit.SLATE, select_tab.bind(id), 9)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_tabs[id] = button
 		tabs.add_child(button)
 	column.add_child(tabs)
 
 	var scroll: ScrollContainer = ScrollContainer.new()
+	_scroll = scroll
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(scroll)

@@ -26,3 +26,14 @@ static func make_multimesh(mesh: Mesh, capacity: int, colors: bool = false) -> M
 	node.custom_aabb = AABB(Vector3(-50.0, -1.0e5, -20.0), Vector3(100.0, 2.0e5, 40.0))
 	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	return node
+
+
+## Low-poly sphere with a diameter of 1.
+static func unit_sphere(material: Material, segments: int, rings: int) -> SphereMesh:
+	var sphere: SphereMesh = SphereMesh.new()
+	sphere.radius = 0.5
+	sphere.height = 1.0
+	sphere.radial_segments = segments
+	sphere.rings = rings
+	sphere.material = material
+	return sphere

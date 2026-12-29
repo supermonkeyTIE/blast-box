@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="TrailDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/trail_def.gd" id="1"]
+
+[sub_resource type="Gradient" id="r"]
+offsets = PackedFloat32Array(0, 0.45, 1)
+colors = PackedColorArray(0.302, 0.988, 1.000, 1, 0.541, 0.420, 1.000, 1, 1.000, 0.184, 0.769, 1)
+
+[resource]
+script = ExtResource("1")
+id = &"neon"
+display_name = "NEON RIBBON"
+description = "One continuous glow"
+cost = 380
+shape = 3
+ramp = SubResource("r")
+size = Vector2(0.44, 0.05)
+spacing = 0.24
+lifetime = 0.85
+size_jitter = 0.0

@@ -26,7 +26,7 @@ var _others: Array[Button] = []
 func show_results(height: int, best: int, is_best: bool, raw: int, map: MapDef, news: String, can_double: bool) -> void:
 	busy = false
 	var earned: int = roundi(raw * map.coin_multiplier)
-	_title.text = "NEW BEST!" if is_best else "MELTED!"
+	_title.text = "NEW BEST!" if is_best else map.defeat_text
 	_title.label_settings.font_color = UiKit.YELLOW if is_best else UiKit.ORANGE
 	_height.text = "%d M" % height
 	_best.text = "BEST  %d M" % best

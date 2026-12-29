@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="TrailDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/trail_def.gd" id="1"]
+
+[sub_resource type="Gradient" id="r"]
+offsets = PackedFloat32Array(0, 0.7, 1)
+colors = PackedColorArray(1.000, 1.000, 1.000, 1, 1.000, 1.000, 1.000, 1, 0.847, 0.847, 0.941, 1)
+
+[sub_resource type="Gradient" id="t"]
+interpolation_mode = 1
+offsets = PackedFloat32Array(0, 0.167, 0.333, 0.5, 0.667, 0.833)
+colors = PackedColorArray(1.000, 0.231, 0.322, 1, 1.000, 0.604, 0.122, 1, 1.000, 0.878, 0.180, 1, 0.247, 0.878, 0.416, 1, 0.184, 0.706, 1.000, 1, 0.706, 0.361, 1.000, 1)
+
+[resource]
+script = ExtResource("1")
+id = &"rainbow"
+display_name = "RAINBOW SPARKS"
+description = "Every colour, all at once"
+cost = 500
+shape = 1
+ramp = SubResource("r")
+tints = SubResource("t")
+size = Vector2(0.34, 0.05)
+spacing = 0.2
+lifetime = 0.9
+scatter = 0.24
+drift = 1.1
+gravity = -3.0
+spin = 7.0

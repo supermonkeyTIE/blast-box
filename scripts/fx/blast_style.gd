@@ -24,6 +24,8 @@ extends Resource
 @export var spark_mesh: Mesh
 ## Takes the mesh from an imported model instead of spark_mesh.
 @export var spark_scene: PackedScene
+## Overrides the spark mesh's own material, e.g. for flat cartoon shapes.
+@export var spark_material: Material
 ## Each spark picks one random colour from here, multiplied with spark_ramp.
 @export var spark_colors: Gradient
 @export var spark_scale: Vector2 = Vector2(0.5, 1.2)

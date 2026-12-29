@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="TrailDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/trail_def.gd" id="1"]
+
+[sub_resource type="Gradient" id="r"]
+offsets = PackedFloat32Array(0, 0.4, 1)
+colors = PackedColorArray(1.000, 1.000, 1.000, 1, 0.835, 0.855, 0.894, 1, 0.553, 0.584, 0.651, 1)
+
+[resource]
+script = ExtResource("1")
+id = &"smoke"
+display_name = "SMOKE PLUME"
+description = "Chunky cartoon exhaust"
+cost = 120
+shape = 0
+ramp = SubResource("r")
+size = Vector2(0.66, 0.12)
+spacing = 0.26
+lifetime = 0.95
+scatter = 0.14
+drift = 0.7
+gravity = 1.2
+size_jitter = 0.35

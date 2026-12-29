@@ -5,7 +5,6 @@ extends Node3D
 ## MENU: live showcase. READY: on the start ledge. OFFER: revive prompt. THRUST: revive flight.
 enum State { MENU, READY, PLAYING, OFFER, THRUST, DEAD }
 
-const GRAVITY: float = 22.0
 const START: Vector3 = Vector3(0.0, 0.72, 0.0)
 const BLAST_REACH: float = 2.4
 const SHOWCASE_AT: Vector3 = Vector3(0.0, 6.0, 0.0)
@@ -37,8 +36,12 @@ var _puff: float = 0.0
 @onready var lava: Lava = $Lava
 @onready var walls: ShaftWalls = $ShaftWalls
 @onready var markers: HeightMarkers = $HeightMarkers
+@onready var backdrop: Backdrop = $Backdrop
+@onready var wind: Wind = $Wind
+@onready var trail: FlightTrail = $FlightTrail
 @onready var blasts: BlastPool = $BlastPool
 @onready var debris: DebrisField = $DebrisField
+@onready var warmup: ShaderWarmup = $CameraRig/ShaderWarmup
 @onready var hud: Hud = $Hud
 @onready var sdk: SdkGuard = $SdkGuard
 @onready var sfx: Sfx = $Sfx
@@ -54,7 +57,6 @@ var _puff: float = 0.0
 func _ready() -> void:
 	if save == null:
 		save = SaveData.new()
-	player.gravity_scale = GRAVITY / float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 	_connect_run()
 	_connect_screens()
 	sdk.ready_for_data.connect(_on_sdk_ready)
@@ -63,8 +65,8 @@ func _ready() -> void:
 	sfx.set_mute(&"player", save.muted)
 	apply_loadout()
 	open_menu()
+	markers.warm_up(warmup)
 	var behind_wall: Vector3 = Vector3(0.0, SHOWCASE_AT.y, ShaftWalls.BACK_Z - 3.0)
-	blasts.prewarm(behind_wall)
 	debris.burst(behind_wall, Vector3.ZERO, 1)
 
 
@@ -79,8 +81,11 @@ func apply_loadout() -> void:
 	time_fx.max_budget = save.upgrade_value(Catalog.FOCUS)
 	coins.magnet_radius = save.upgrade_value(Catalog.MAGNET)
 	indicator.layout_pips()
-	_show_cosmetics(save.equipped[Catalog.KIND_SKIN], save.equipped[Catalog.KIND_BLAST])
+	_show_cosmetics(save.equipped[Catalog.KIND_SKIN], save.equipped[Catalog.KIND_BLAST], save.equipped[Catalog.KIND_TRAIL])
 	_set_map(Catalog.find(Catalog.KIND_MAP, save.equipped[Catalog.KIND_MAP]) as MapDef)
+	# Also after a cloud save swaps the loadout, not only at boot.
+	blasts.warm_up(warmup)
+	trail.warm_up(warmup)
 
 
 func open_menu() -> void:
@@ -108,6 +113,8 @@ func start_run() -> void:
 	coins.clear()
 	debris.clear()
 	lava.reset()
+	wind.reset()
+	trail.clear()
 	visual.showcase = false
 	player.respawn(START)
 	visual.reset()
@@ -184,6 +191,8 @@ func _connect_run() -> void:
 	spawner.crate_smashed.connect(_on_crate_smashed)
 	spawner.fan_hit.connect(_on_fan_hit)
 	coins.collected.connect(_on_coin_collected)
+	wind.warned.connect(func() -> void: sfx.play(&"gust", 1.0, -5.0))
+	lava.thunder.connect(func() -> void: sfx.play(&"thunder", 1.0, -10.0 if is_running() else -18.0))
 	time_fx.slow_changed.connect(func(active: bool) -> void: sfx.play(&"slow_in" if active else &"slow_out", 1.0, -4.0))
 
 
@@ -232,6 +241,8 @@ func _enter_showcase() -> void:
 	player.die()
 	lava.reset()
 	lava.surface_y = SHOWCASE_AT.y - 3.2
+	wind.reset()
+	trail.clear()
 	visual.showcase_at = SHOWCASE_AT
 	visual.showcase = true
 	visual.reset()
@@ -253,10 +264,19 @@ func _frame_showcase() -> void:
 
 
 func _set_map(value: MapDef) -> void:
+	if value.theme == MapDef.Setting.SKY and value != map:
+		wind.warm_up(warmup)
+		lava.warm_up(warmup)
 	map = value
 	spawner.map = map
 	walls.set_map(map)
 	markers.set_map(map)
+	backdrop.set_map(map)
+	sfx.set_map(map)
+	wind.strength = map.wind
+	player.gravity_scale = map.gravity / float(ProjectSettings.get_setting("physics/3d/default_gravity"))
+	player.linear_damp = map.drag
+	debris.gravity = map.gravity
 	lava.set_map(map)
 	revive.hazard_name = map.hazard_name
 	Ledge.SURFACE.set_friction(map.ledge_friction)
@@ -265,7 +285,8 @@ func _set_map(value: MapDef) -> void:
 	_environment.background_color = map.background
 
 
-func _show_cosmetics(skin: StringName, blast: StringName) -> void:
+func _show_cosmetics(skin: StringName, blast: StringName, flight: StringName) -> void:
+	trail.equip(Catalog.find(Catalog.KIND_TRAIL, flight) as TrailDef)
 	visual.set_skin(Catalog.find(Catalog.KIND_SKIN, skin) as SkinDef)
 	blasts.equip(Catalog.find(Catalog.KIND_BLAST, blast) as BlastStyle)
 
@@ -281,6 +302,10 @@ func _physics_process(delta: float) -> void:
 func _step_run(delta: float) -> void:
 	var at: Vector3 = player.global_position
 	lava.advance(delta, at.y)
+	if state == State.PLAYING:
+		wind.step(delta)
+		if not player.grounded:
+			player.apply_central_force(Vector3.RIGHT * wind.push() * player.mass)
 	_step_world(delta, at)
 	if at.y - Player.HALF_SIZE < lava.surface_y:
 		_melt()
@@ -324,8 +349,16 @@ func _process(delta: float) -> void:
 		camera.follow(visual.global_position.y, player.linear_velocity.y, delta)
 	elif state == State.MENU:
 		_demo_blast(delta)
+	visual.showcase_loop = shop.visible and shop.tab == Catalog.KIND_TRAIL
+	trail.follow(visual.global_position, _is_flying() or visual.showcase_loop, delta)
+	wind.follow(camera.view_y, delta)
+	backdrop.follow(camera.view_y, lava.flash, delta)
 	walls.follow(camera.view_y)
 	markers.follow(camera.view_y)
+
+
+func _is_flying() -> bool:
+	return state == State.THRUST or (state == State.PLAYING and not player.grounded)
 
 
 ## The Blast FX tab keeps firing the previewed style.
@@ -353,7 +386,7 @@ func _melt() -> void:
 	time_fx.reset()
 	camera.shake(0.9)
 	blasts.play(player.global_position, Vector3.UP)
-	sfx.play(&"sizzle")
+	sfx.play(map.defeat_sound)
 	sdk.gameplay_stop()
 	hud.hide_run()
 	if not _revived and sdk.can_reward():
@@ -401,7 +434,8 @@ func _on_mute_toggled(muted: bool) -> void:
 func _on_previewed(kind: StringName, id: StringName) -> void:
 	_show_cosmetics(
 			id if kind == Catalog.KIND_SKIN else save.equipped[Catalog.KIND_SKIN],
-			id if kind == Catalog.KIND_BLAST else save.equipped[Catalog.KIND_BLAST])
+			id if kind == Catalog.KIND_BLAST else save.equipped[Catalog.KIND_BLAST],
+			id if kind == Catalog.KIND_TRAIL else save.equipped[Catalog.KIND_TRAIL])
 	visual.pulse(Vector3.UP, 0.25)
 	visual.kick_nozzle()
 	_puff = 0.1
@@ -409,7 +443,7 @@ func _on_previewed(kind: StringName, id: StringName) -> void:
 
 func _on_blasted(origin: Vector3, direction: Vector3) -> void:
 	blasts.play(origin, direction)
-	sfx.play(blasts.style.sound)
+	sfx.play_impact(blasts.style.sound)
 	visual.pulse(direction, 0.42)
 	visual.kick_nozzle()
 	camera.shake(blasts.style.shake)
@@ -425,14 +459,14 @@ func _on_refilled() -> void:
 func _on_landed(speed: float) -> void:
 	visual.pulse(Vector3.UP, -clampf(speed * 0.028, 0.15, 0.45))
 	camera.shake(clampf(speed * 0.012, 0.0, 0.25))
-	sfx.play(&"land", 1.0, -3.0)
+	sfx.play_impact(&"land", -3.0)
 
 
 func _on_bumped(bumper: Bumper) -> void:
 	bumper.punch()
 	visual.pulse(bumper.launch_direction(), 0.5)
 	camera.shake(0.3)
-	sfx.play(&"bumper")
+	sfx.play_impact(&"bumper")
 
 
 func _on_crate_smashed(crate: Crate) -> void:

@@ -41,7 +41,9 @@ func _score(game: Game, at: Vector3, velocity: Vector3, spare: int) -> float:
 	var apex_velocity: Vector3 = velocity
 	var origin: float = at.y
 	for i: int in 50:
-		velocity.y -= Game.GRAVITY * STEP
+		velocity.y -= game.map.gravity * STEP
+		velocity.x += game.wind.push(i * STEP) * STEP
+		velocity *= 1.0 - game.map.drag * STEP
 		at += velocity * STEP
 		if at.y > apex:
 			apex = at.y

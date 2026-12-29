@@ -1,0 +1,56 @@
+[gd_resource type="Resource" script_class="BlastStyle" format=3]
+
+[ext_resource type="Script" path="res://scripts/fx/blast_style.gd" id="1"]
+[ext_resource type="Shader" path="res://assets/shaders/bubble.gdshader" id="2"]
+
+[sub_resource type="ShaderMaterial" id="glossy"]
+shader = ExtResource("2")
+
+[sub_resource type="SphereMesh" id="spark"]
+material = SubResource("glossy")
+radius = 0.24
+height = 0.48
+radial_segments = 12
+rings = 7
+
+[sub_resource type="SphereMesh" id="puff"]
+material = SubResource("glossy")
+radius = 0.4
+height = 0.8
+radial_segments = 14
+rings = 8
+
+[sub_resource type="Gradient" id="colors"]
+interpolation_mode = 1
+offsets = PackedFloat32Array(0, 0.2, 0.4, 0.6, 0.8)
+colors = PackedColorArray(0.490, 0.957, 1.000, 1, 0.725, 0.984, 1.000, 1, 1.000, 0.616, 0.941, 1, 0.624, 0.706, 1.000, 1, 0.553, 1.000, 0.878, 1)
+
+[sub_resource type="Gradient" id="ramp"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(1.000, 1.000, 1.000, 1, 0.847, 0.965, 1.000, 1)
+
+[resource]
+script = ExtResource("1")
+id = &"bubble"
+sound = &"blast_bubble"
+display_name = "BUBBLE BURST"
+description = "Squeaky clean propulsion"
+cost = 350
+flash_color = Color(0.435, 0.941, 1.000, 1)
+flash_size = 2.8
+spark_mesh = SubResource("spark")
+spark_colors = SubResource("colors")
+spark_ramp = SubResource("ramp")
+spark_amount = 26
+spark_speed = Vector2(4, 15)
+spark_spread = 46.0
+spark_lifetime = 0.8
+spark_gravity = Vector3(0, 7, 0)
+spark_damping = 13.0
+spark_spin = 0.0
+spark_scale = Vector2(0.4, 1.7)
+puff_mesh = SubResource("puff")
+puff_ramp = SubResource("ramp")
+puff_amount = 6
+puff_gravity = Vector3(0, 5, 0)
+shake = 0.32

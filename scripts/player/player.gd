@@ -35,6 +35,14 @@ func gravity_strength() -> float:
 	return float(ProjectSettings.get_setting("physics/3d/default_gravity")) * gravity_scale
 
 
+## Displacement after `t` seconds of free flight, including water drag.
+static func flight_offset(velocity: Vector3, gravity: float, drag: float, t: float) -> Vector3:
+	if drag < 0.001:
+		return velocity * t + Vector3.DOWN * 0.5 * gravity * t * t
+	var sink: Vector3 = Vector3.DOWN * gravity / drag
+	return (velocity - sink) * (1.0 - exp(-drag * t)) / drag + sink * t
+
+
 ## Velocity the player would have right after blasting towards `direction`.
 func predict_velocity(direction: Vector3) -> Vector3:
 	var recoil: Vector3 = -direction

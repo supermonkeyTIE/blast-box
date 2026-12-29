@@ -62,6 +62,7 @@ func set_style(style: BlastStyle) -> void:
 	_ring_material.set_shader_parameter("inner", style.ring_inner)
 	_ring_material.set_shader_parameter("outer", style.ring_outer)
 	_sparks.mesh = MeshLib.first_mesh(style.spark_scene) if style.spark_scene != null else style.spark_mesh
+	_sparks.material_override = style.spark_material
 	_sparks.color_initial_ramp = style.spark_colors
 	_sparks.scale_amount_min = style.spark_scale.x
 	_sparks.scale_amount_max = style.spark_scale.y
@@ -83,3 +84,10 @@ func set_style(style: BlastStyle) -> void:
 	_puffs.initial_velocity_min = style.puff_speed.x
 	_puffs.initial_velocity_max = style.puff_speed.y
 	_puffs.gravity = style.puff_gravity
+
+
+func warm_up(warmup: ShaderWarmup) -> void:
+	warmup.add(_flash.mesh, _flash_material, false)
+	warmup.add(_ring.mesh, _ring_material, false)
+	warmup.add(_sparks.mesh, _sparks.material_override, true)
+	warmup.add(_puffs.mesh, null, true)

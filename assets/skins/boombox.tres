@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkinDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skin_def.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/skins/boombox.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"boombox"
+display_name = "BOOMBOX"
+description = "Drops the bass, then the box"
+cost = 500
+scene = ExtResource("2")

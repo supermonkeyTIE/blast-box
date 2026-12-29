@@ -14,6 +14,8 @@ const POP_LIMIT: float = 0.42
 var aim: Vector3 = Vector3.DOWN
 ## Menu mode: hover at `showcase_at` and ignore the physics body.
 var showcase: bool = false
+## Flies figure eights while hovering, to show off trails.
+var showcase_loop: bool = false
 var showcase_at: Vector3 = Vector3.ZERO
 
 var _stretch: float = 0.0
@@ -104,4 +106,7 @@ func _process(delta: float) -> void:
 
 func _hover_transform() -> Transform3D:
 	var turn: Basis = Basis(Vector3.UP, sin(_clock * 0.7) * 0.65) * Basis(Vector3.BACK, sin(_clock * 1.1) * 0.07)
-	return Transform3D(Basis(Vector3.RIGHT, 0.12) * turn, showcase_at + Vector3.UP * sin(_clock * 1.8) * 0.13)
+	var offset: Vector3 = Vector3.UP * sin(_clock * 1.8) * 0.13
+	if showcase_loop:
+		offset = Vector3(sin(_clock * 3.4) * 0.8, sin(_clock * 6.8) * 0.5, 0.0)
+	return Transform3D(Basis(Vector3.RIGHT, 0.12) * turn, showcase_at + offset)

@@ -11,6 +11,14 @@ const CLIPS: Dictionary[StringName, AudioStream] = {
 	&"blast_plasma": preload("res://assets/audio/blast_plasma.wav"),
 	&"blast_popcorn": preload("res://assets/audio/blast_popcorn.wav"),
 	&"blast_slime": preload("res://assets/audio/blast_slime.wav"),
+	&"blast_bubble": preload("res://assets/audio/blast_bubble.wav"),
+	&"blast_lightning": preload("res://assets/audio/blast_lightning.wav"),
+	&"blast_star": preload("res://assets/audio/blast_star.wav"),
+	&"bubbles": preload("res://assets/audio/bubbles.wav"),
+	&"gust": preload("res://assets/audio/gust.wav"),
+	&"thunder": preload("res://assets/audio/thunder.wav"),
+	&"amb_sky": preload("res://assets/audio/amb_sky.wav"),
+	&"amb_deep": preload("res://assets/audio/amb_deep.wav"),
 	&"slow_in": preload("res://assets/audio/slow_in.wav"),
 	&"slow_out": preload("res://assets/audio/slow_out.wav"),
 	&"bumper": preload("res://assets/audio/bumper.wav"),
@@ -28,9 +36,18 @@ const CLIPS: Dictionary[StringName, AudioStream] = {
 	&"thruster": preload("res://assets/audio/thruster.wav"),
 }
 
+## Interface sounds keep their pitch on every map.
+const INTERFACE: Array[StringName] = [&"click", &"denied", &"purchase", &"record"]
+const AMBIENCE_DB: float = -17.0
+
 var played: int = 0
+## Current map's tint for everything in the world. Bus filters do not reach web audio samples,
+## so maps change pitch and layer clips instead.
+var world_pitch: float = 1.0
+var world_layer: StringName = &""
 
 var _voices: Array[AudioStreamPlayer] = []
+var _ambience: AudioStreamPlayer = AudioStreamPlayer.new()
 var _next: int = 0
 var _combo: int = 0
 var _last_coin_msec: int = -10_000
@@ -43,16 +60,40 @@ func _ready() -> void:
 		var voice: AudioStreamPlayer = AudioStreamPlayer.new()
 		add_child(voice)
 		_voices.append(voice)
+	_ambience.volume_db = AMBIENCE_DB
+	add_child(_ambience)
 
 
 func _exit_tree() -> void:
 	for voice: AudioStreamPlayer in _voices:
 		voice.stop()
 		voice.stream = null
+	_ambience.stop()
+	_ambience.stream = null
 	AudioServer.set_bus_mute(0, false)
 
 
+func set_map(map: MapDef) -> void:
+	world_pitch = map.pitch
+	world_layer = map.layer
+	var wanted: AudioStream = CLIPS.get(map.ambience, null)
+	if _ambience.stream != wanted:
+		_ambience.stop()
+		_ambience.stream = wanted
+		if wanted != null:
+			_ambience.play()
+
+
+## Blasts, bounces and landings: adds the map's extra layer, e.g. bubbles underwater.
+func play_impact(clip: StringName, volume_db: float = 0.0) -> void:
+	play(clip, 1.0, volume_db)
+	if world_layer != &"":
+		play(world_layer, 1.0 / world_pitch, volume_db - 5.0, 0.18)
+
+
 func play(clip: StringName, pitch: float = 1.0, volume_db: float = 0.0, jitter: float = 0.06) -> void:
+	if clip not in INTERFACE:
+		pitch *= world_pitch
 	var voice: AudioStreamPlayer = _voices[_next]
 	_next = (_next + 1) % VOICES
 	voice.stream = CLIPS[clip]

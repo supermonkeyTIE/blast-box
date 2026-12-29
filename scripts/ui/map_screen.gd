@@ -1,14 +1,37 @@
 class_name MapScreen
 extends Screen
-## Map cards. Selecting one re-themes the live shaft behind the screen.
+## Map cards, three to a page. Selecting one re-themes the live shaft behind the screen.
 
 signal closed
 signal changed
 signal purchased
 signal denied
 
+const PER_PAGE: int = 3
+
+var page: int = 0
+
 var _cards: BoxContainer
+var _dots: HBoxContainer
+var _previous: Button
+var _next: Button
 var _coins: HBoxContainer
+
+
+func open() -> void:
+	for i: int in Catalog.MAPS.size():
+		if Catalog.MAPS[i].id == save.equipped[Catalog.KIND_MAP]:
+			page = i / PER_PAGE
+	super.open()
+
+
+func page_count() -> int:
+	return ceili(Catalog.MAPS.size() / float(PER_PAGE))
+
+
+func turn_page(step: int) -> void:
+	page = clampi(page + step, 0, page_count() - 1)
+	refresh()
 
 
 func choose(id: StringName) -> void:
@@ -27,8 +50,14 @@ func choose(id: StringName) -> void:
 func refresh() -> void:
 	UiKit.set_coins(_coins, save.coins)
 	UiKit.clear(_cards)
-	for map: MapDef in Catalog.MAPS:
+	for map: MapDef in Catalog.MAPS.slice(page * PER_PAGE, (page + 1) * PER_PAGE):
 		_cards.add_child(_card(map))
+	_size_cards()
+	_previous.disabled = page == 0
+	_next.disabled = page == page_count() - 1
+	for i: int in _dots.get_child_count():
+		(_dots.get_child(i) as Panel).add_theme_stylebox_override("panel",
+				UiKit.box(Color.WHITE if i == page else UiKit.SLATE, 9, 0))
 
 
 func _build() -> void:
@@ -45,19 +74,43 @@ func _build() -> void:
 	column.add_child(UiKit.spacer())
 	_cards = BoxContainer.new()
 	_cards.add_theme_constant_override("separation", 16)
+	_cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(_cards)
+	var pager: HBoxContainer = UiKit.row(18)
+	_previous = _button("<", 26, UiKit.YELLOW, turn_page.bind(-1), 6)
+	_next = _button(">", 26, UiKit.YELLOW, turn_page.bind(1), 6)
+	_dots = UiKit.row(10)
+	for i: int in page_count():
+		var dot: Panel = Panel.new()
+		dot.custom_minimum_size = Vector2(18, 18)
+		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_dots.add_child(dot)
+	for button: Button in [_previous, _next]:
+		button.custom_minimum_size.x = 92
+	pager.add_child(_previous)
+	pager.add_child(_dots)
+	pager.add_child(_next)
+	column.add_child(pager)
 
 
 func _layout() -> void:
 	_cards.vertical = is_portrait()
+	_size_cards()
+
+
+## Every page uses the same card width, also when it is not full.
+func _size_cards() -> void:
+	var width: float = 0.0 if is_portrait() else floorf((size.x - 48.0 - 16.0 * (PER_PAGE - 1)) / PER_PAGE)
+	for card: Control in _cards.get_children():
+		card.custom_minimum_size.x = width
 
 
 func _card(map: MapDef) -> Control:
 	var selected: bool = save.equipped[Catalog.KIND_MAP] == map.id
 	var unlocked: bool = save.owns(Catalog.KIND_MAP, map.id)
 	var card: PanelContainer = PanelContainer.new()
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.add_theme_stylebox_override("panel", UiKit.framed(
 			UiKit.PANEL, map.accent if unlocked else Color("46526e"), 20, 14, 6 if selected else 3))
 	var column: VBoxContainer = UiKit.column(7)
@@ -70,9 +123,9 @@ func _card(map: MapDef) -> Control:
 
 	var pips: HBoxContainer = UiKit.row(6)
 	pips.add_child(UiKit.label("DANGER ", 17, UiKit.SOFT))
-	for i: int in 3:
+	for i: int in 5:
 		var pip: Panel = Panel.new()
-		pip.custom_minimum_size = Vector2(34, 12)
+		pip.custom_minimum_size = Vector2(26, 12)
 		pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pip.add_theme_stylebox_override("panel", UiKit.box(

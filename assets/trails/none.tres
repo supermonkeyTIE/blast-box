@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="TrailDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/trail_def.gd" id="1"]
+
+[sub_resource type="Gradient" id="r"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(0.894, 0.922, 0.969, 1, 0.663, 0.714, 0.812, 1)
+
+[resource]
+script = ExtResource("1")
+id = &"none"
+display_name = "DEFAULT"
+description = "Just a little air"
+cost = 0
+shape = 0
+ramp = SubResource("r")
+size = Vector2(0.2, 0.03)
+spacing = 0.6
+lifetime = 0.38
+scatter = 0.16

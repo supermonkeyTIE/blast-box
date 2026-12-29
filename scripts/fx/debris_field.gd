@@ -6,6 +6,8 @@ const CAPACITY: int = 72
 const LIFETIME: float = 0.95
 const CHUNK: PackedScene = preload("res://assets/models/crate_chunk.glb")
 
+var gravity: float = 22.0
+
 var _pos: PackedVector3Array = PackedVector3Array()
 var _vel: PackedVector3Array = PackedVector3Array()
 var _axis: PackedVector3Array = PackedVector3Array()
@@ -46,7 +48,7 @@ func _process(delta: float) -> void:
 		if _age[i] >= LIFETIME:
 			continue
 		_age[i] += delta
-		_vel[i] += Vector3.DOWN * Game.GRAVITY * delta
+		_vel[i] += Vector3.DOWN * gravity * delta
 		_pos[i] += _vel[i] * delta
 		var size: float = clampf((LIFETIME - _age[i]) * 3.0, 0.01, 1.0)
 		var turn: Basis = Basis(_axis[i], _age[i] * 13.0 + i).scaled(Vector3.ONE * size)

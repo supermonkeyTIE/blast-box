@@ -138,6 +138,7 @@ func _spawn(layout: Dictionary, mirrored: bool) -> void:
 			(node as HazardFan).set_size(map.fan_size)
 		elif node is Bumper:
 			(node as Bumper).launch_speed = map.bumper_launch
+			(node as Bumper).set_glowing(map.theme == MapDef.Setting.TRENCH)
 		chunk.kinds.append(kind)
 		chunk.nodes.append(node)
 	chunks.append(chunk)
@@ -164,7 +165,7 @@ func _coin_bank_shot(chunk: Chunk, bumper: Bumper) -> void:
 	var start: Vector3 = bumper.position + bumper.launch_direction() * 0.8
 	for i: int in 6:
 		var t: float = 0.1 + 0.095 * i
-		var at: Vector3 = start + velocity * t + Vector3.DOWN * 0.5 * Game.GRAVITY * t * t
+		var at: Vector3 = start + Player.flight_offset(velocity, map.gravity, map.drag, t)
 		if absf(at.x) > ShaftWalls.HALF_WIDTH - 0.7:
 			return
 		_try_coin(chunk, at)

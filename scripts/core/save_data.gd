@@ -167,7 +167,7 @@ func _apply(data: Dictionary) -> void:
 		levels[id] = clampi(int(saved_levels.get(String(id), 0)), 0, (entry["costs"] as Array).size())
 	var saved_owned: Dictionary = data.get("owned", {})
 	var saved_equipped: Dictionary = data.get("equipped", {})
-	for kind: StringName in [Catalog.KIND_SKIN, Catalog.KIND_BLAST, Catalog.KIND_MAP]:
+	for kind: StringName in Catalog.KINDS:
 		var list: Array[StringName] = []
 		for id: Variant in saved_owned.get(String(kind), []):
 			if Catalog.find(kind, StringName(str(id))).get("id") == StringName(str(id)):
