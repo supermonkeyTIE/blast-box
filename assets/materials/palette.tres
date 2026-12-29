@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/palette_lit.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/materials/palette_albedo.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/materials/palette_emission.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/materials/palette_orm.png" id="4"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/albedo_tex = ExtResource("2")
+shader_parameter/emission_tex = ExtResource("3")
+shader_parameter/orm_tex = ExtResource("4")

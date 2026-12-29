@@ -1,0 +1,50 @@
+class_name CameraRig
+extends Camera3D
+## Vertical follow with upward look-ahead and trauma-based shake.
+
+const BASE_DISTANCE: float = 19.0
+const LOOK_AHEAD: float = 3.0
+const FOLLOW_SPEED: float = 5.5
+const MAX_SHAKE: float = 0.55
+
+var view_y: float = LOOK_AHEAD
+
+var _trauma: float = 0.0
+var _clock: float = 0.0
+
+
+func _ready() -> void:
+	get_viewport().size_changed.connect(_fit)
+	_fit()
+
+
+func snap_to(player_y: float) -> void:
+	view_y = player_y + LOOK_AHEAD
+	_trauma = 0.0
+
+
+func shake(amount: float) -> void:
+	_trauma = minf(_trauma + amount, 1.0)
+
+
+func follow(player_y: float, speed_y: float, delta: float) -> void:
+	var target: float = player_y + LOOK_AHEAD + clampf(speed_y * 0.08, -1.6, 1.2)
+	view_y = lerpf(view_y, target, 1.0 - exp(-FOLLOW_SPEED * delta))
+	# A long fall can outrun the smoothing; never let the player leave the frame.
+	view_y = clampf(view_y, player_y - 5.0, player_y + 6.0)
+
+
+func _process(delta: float) -> void:
+	_clock += delta
+	_trauma = maxf(_trauma - delta * 2.2, 0.0)
+	var power: float = _trauma * _trauma * MAX_SHAKE
+	position.x = sin(_clock * 71.0) * power
+	position.y = view_y + sin(_clock * 83.0 + 1.7) * power
+	rotation.z = sin(_clock * 59.0 + 0.6) * power * 0.05
+
+
+## Narrow (portrait) screens pull back until the whole shaft fits.
+func _fit() -> void:
+	var size: Vector2 = get_viewport().get_visible_rect().size
+	var half_tan: float = tan(deg_to_rad(fov * 0.5)) * size.x / maxf(size.y, 1.0)
+	position.z = maxf(BASE_DISTANCE, (ShaftWalls.HALF_WIDTH + 0.4) / half_tan + ShaftWalls.FRONT_Z)
